@@ -10,13 +10,13 @@ val kotlinVersion: String = "2.4.21"
 
 plugins {
     kotlin("jvm") version "2.4.21"
-    id("io.github.ben-manes.versions") version "0.66.0"
+    id("io.github.ben-manes.versions") version "0.67.0"
     id("com.vanniktech.maven.publish") version "0.37.0"
     id("signing")
 }
 
 group = "com.blr19c.falowp"
-version = "2.3.8"
+version = "2.3.9"
 
 kotlin {
     jvmToolchain(25)

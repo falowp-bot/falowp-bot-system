@@ -21,12 +21,17 @@
 
 ```
 // https://mvnrepository.com/artifact/com.blr19c.falowp/falowp-bot-system
-implementation("com.blr19c.falowp:falowp-bot-system:2.3.8")
+implementation("com.blr19c.falowp:falowp-bot-system:2.3.9")
 ```
 
 ## [查看文档](https://falowp-bot.github.io)
 
 ## 更新日志
+
+### 2.3.9
+
+* 更新一些依赖版本
+* 新增了`-img`通用图形处理工具
 
 ### 2.3.8
 

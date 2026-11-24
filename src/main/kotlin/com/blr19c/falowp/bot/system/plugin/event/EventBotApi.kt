@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.system.plugin.event
 
 import com.blr19c.falowp.bot.system.api.*
+import com.blr19c.falowp.bot.system.expand.coRunCatching
 import com.blr19c.falowp.bot.system.plugin.Plugin
 
 /**
@@ -60,7 +61,7 @@ suspend fun BotApi.eventBotApi(event: Plugin.Listener.Event, adapter: ReceiveMes
         this, receiveMessage.copy(
             messageType = MessageTypeEnum.OTHER,
             source = event.source,
-            self = runCatching { self() }.getOrDefault(BotSelf.Default()),
+            self = coRunCatching { self() }.getOrDefault(BotSelf.Default()),
             adapter = adapter
         )
     )
