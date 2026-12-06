@@ -171,7 +171,8 @@ object CapabilityManagement {
     private fun createExecution(id: String, context: CapabilityContext): CapabilityExecution {
         val execution = CapabilityExecution(
             UUID.randomUUID().toString(), id, context.callerId,
-            CapabilityExecutionState.RUNNING, System.currentTimeMillis()
+            CapabilityExecutionState.RUNNING, System.currentTimeMillis(),
+            target = context.target, userId = context.message?.userId
         )
         return execution
     }

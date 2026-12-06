@@ -59,7 +59,8 @@ object SystemCapabilities {
             schema("""{"pluginId":{"type":"string"},"args":{"type":"array","items":{"type":"string"}}}""", "pluginId"),
             objectSchema, auth = ApiAuth.ADMINISTRATOR
         ) { (pluginId, args) ->
-            requireBotApi().invokeMessagePlugin(pluginId, args.toTypedArray())
+            check(botApi != null || message != null) { "调用消息插件必须指定用户和会话上下文" }
+            resolveBotApi(SystemCapabilities::class).invokeMessagePlugin(pluginId, args.toTypedArray())
             mapOf("completed" to true)
         }.register()
         capability<EnableMessageArgs, Map<String, Boolean>>(
@@ -120,6 +121,13 @@ object SystemCapabilities {
             auth = ApiAuth.ADMINISTRATOR, readOnly = true
         ) {
             AdapterRuntime.infos()
+        }.register()
+        capability<Map<String, Any?>, List<Map<String, String>>>(
+            "system.bot.list", "机器人账号列表", "返回可明确选择的适配器和账号,不保证平台在线或目标联系人可用",
+            inputSchema = objectSchema, outputSchema = arraySchema,
+            auth = ApiAuth.ADMINISTRATOR, readOnly = true
+        ) {
+            AdapterApplication.botInfos()
         }.register()
         capability<AdapterArgs, Map<String, Boolean>>(
             "system.adapter.stop", "停止协议适配器",

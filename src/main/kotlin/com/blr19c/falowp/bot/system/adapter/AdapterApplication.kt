@@ -1,6 +1,8 @@
 package com.blr19c.falowp.bot.system.adapter
 
 import com.blr19c.falowp.bot.system.Log
+import com.blr19c.falowp.bot.system.api.ApiAuth
+import com.blr19c.falowp.bot.system.api.BotMessageContext
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.api.BotTarget
 import com.blr19c.falowp.bot.system.plugin.PluginBotApi
@@ -94,12 +96,29 @@ object AdapterApplication : Log {
     /**
      * 根据明确的目标获取机器人,不按优先级猜测账号
      */
-    suspend fun resolveBot(target: BotTarget, originalClass: KClass<*>): BotApi {
+    suspend fun resolveBot(
+        target: BotTarget, originalClass: KClass<*>,
+        message: BotMessageContext? = null, auth: ApiAuth = ApiAuth.ORDINARY_MEMBER
+    ): BotApi {
         val supports = botApiSupportList().filter {
             (it.adapterId() ?: supportOwners[it]) == target.adapterId && it.botId() == target.botId && it.supportReceive(target.sourceId)
         }
-        require(supports.size == 1) { "机器人目标不存在或不唯一:$target" }
-        return PluginBotApi(supports.single().bot(target.sourceId, originalClass))
+        require(supports.isNotEmpty()) { "没有可用机器人支持此目标:$target,请检查账号、在线状态和联系人" }
+        require(supports.size == 1) { "多个机器人支持同一目标:$target,请检查适配器重复注册" }
+        val bot = supports.single().bot(target.sourceId, originalClass)
+        check(bot.receiveMessage.self.id == target.botId) { "机器人账号已发生变化,请重新选择目标" }
+        return PluginBotApi(message?.bind(bot, target, auth) ?: bot)
+    }
+
+    /**
+     * 可明确选择的机器人账号,适配器仍需自行检查平台在线状态和联系人
+     */
+    fun botInfos(): List<Map<String, String>> = botApiSupportList().mapNotNull {
+        val adapterId = it.adapterId() ?: supportOwners[it] ?: return@mapNotNull null
+        val botId = it.botId()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+        val messageAdapterId = loadAdapter.find { adapter -> adapter.javaClass.name == adapterId }
+            ?.javaClass?.getAnnotation(BotAdapter::class.java)?.name ?: adapterId
+        mapOf("adapterId" to adapterId, "botId" to botId, "messageAdapterId" to messageAdapterId)
     }
 
 }

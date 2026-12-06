@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.system.capability
 
+import com.blr19c.falowp.bot.system.api.BotTarget
 import tools.jackson.databind.JsonNode
 
 /**
@@ -48,4 +49,6 @@ data class CapabilityExecution(
     val completedAt: Long? = null,
     val result: JsonNode? = null,
     val error: String? = null,
+    val target: BotTarget? = null,
+    val userId: String? = null,
 )
