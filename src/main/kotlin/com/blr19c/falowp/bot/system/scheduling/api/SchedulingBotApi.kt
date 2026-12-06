@@ -53,15 +53,18 @@ class SchedulingBotApi(originalClass: KClass<*>) : BotApi(ReceiveMessage.empty()
      * 根据接收人选择BotApi
      */
     private suspend fun selectBot(sourceId: String, block: suspend BotApi.() -> Unit) {
-        Scheduling.selectBot(sourceId, originalClass)?.let { block.invoke(it) }
+        val bot = Scheduling.selectBot(sourceId, originalClass)
+            ?: throw IllegalStateException("没有可用的机器人:$sourceId")
+        block.invoke(bot)
     }
 
     /**
      * 遍历所有BotApi
      */
     private suspend fun allBot(block: suspend BotApi.() -> Unit) {
-        Scheduling.allBot(originalClass)
-            .forEach { block.invoke(it) }
+        val bots = Scheduling.allBot(originalClass)
+        check(bots.isNotEmpty()) { "没有可用的机器人" }
+        bots.forEach { block.invoke(it) }
     }
 
     /**

@@ -1,0 +1,17 @@
+package com.blr19c.falowp.bot.system.capability
+
+/**
+ * 能力执行选项
+ *
+ * @param timeoutMillis 执行超时时间,不包含提交前的鉴权
+ */
+data class CapabilityOptions(val timeoutMillis: Long = 60000) {
+    init {
+        require(timeoutMillis > 0) { "执行超时时间必须大于0" }
+    }
+}
+
+/**
+ * 能力执行超时
+ */
+class CapabilityTimeoutException : IllegalStateException("能力执行超时")

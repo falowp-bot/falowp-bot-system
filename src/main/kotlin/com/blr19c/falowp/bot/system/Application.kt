@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.system
 
 import com.blr19c.falowp.bot.system.adapter.AdapterApplication
+import com.blr19c.falowp.bot.system.capability.SystemCapabilities
 import com.blr19c.falowp.bot.system.plugin.PluginManagement
 import com.blr19c.falowp.bot.system.scheduling.Scheduling
 import com.blr19c.falowp.bot.system.web.WebClient
@@ -18,6 +19,7 @@ fun start() = runBlocking {
         Resources.configure()
         Webdriver.configure()
         WebClient.configure()
+        SystemCapabilities.configure()
         PluginManagement.configure()
         Scheduling.configure()
         AdapterApplication.configure()

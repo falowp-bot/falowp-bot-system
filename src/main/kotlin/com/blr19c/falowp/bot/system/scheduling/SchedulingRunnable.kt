@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.system.scheduling
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.adapter.AdapterApplication
 import com.blr19c.falowp.bot.system.listener.hooks.TaskPluginExecutionHook
+import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
 import com.blr19c.falowp.bot.system.plugin.task.TaskPluginRegister
 import com.blr19c.falowp.bot.system.scheduling.api.SchedulingBotApi
@@ -10,12 +11,13 @@ import com.blr19c.falowp.bot.system.scheduling.cron.Trigger
 import com.blr19c.falowp.bot.system.scheduling.cron.TriggerContext
 import com.blr19c.falowp.bot.system.scheduling.tasks.GreetingTask
 import com.blr19c.falowp.bot.system.utils.ReflectionUtils
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Instant
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 协程任务
@@ -28,6 +30,7 @@ class SchedulingRunnable(
     private val triggerContext: TriggerContext = TriggerContext(),
 ) : Log {
     private val mutex = Mutex()
+    private val cancelled = AtomicBoolean()
 
     @Volatile
     private var currentFuture: Deferred<Unit>? = null
@@ -38,18 +41,19 @@ class SchedulingRunnable(
      * 取消任务执行
      */
     suspend fun cancel() = mutex.withLock {
-        obtainCurrentFuture().cancel(CancellationException("任务被手动取消"))
+        cancelled.set(true)
+        currentFuture?.cancel(CancellationException("任务被手动取消"))
     }
 
     /**
      * 任务是否取消
      */
-    suspend fun isCancelled() = mutex.withLock { obtainCurrentFuture().isCancelled }
+    suspend fun isCancelled(): Boolean = mutex.withLock { cancelled.get() || currentFuture?.isCancelled == true }
 
     /**
      * 任务是否完成
      */
-    suspend fun isCompleted() = mutex.withLock { obtainCurrentFuture() }
+    suspend fun isCompleted(): Boolean = mutex.withLock { currentFuture?.isCompleted != false }
 
     /**
      * 是否初始化完成
@@ -59,22 +63,27 @@ class SchedulingRunnable(
     /**
      * 等待任务直至完成
      */
-    suspend fun await() = mutex.withLock { obtainCurrentFuture() }.await()
+    suspend fun await() {
+        mutex.withLock { currentFuture }?.await()
+    }
 
     /**
      * 等待任务直至完成或超时
      */
     suspend fun await(timeout: Duration) = withTimeout(timeout) {
-        mutex.withLock { obtainCurrentFuture() }.await()
+        await()
     }
 
     /**
      * 开始执行定时任务
      */
     fun schedule(): SchedulingRunnable? {
+        if (cancelled.get()) return null
         scheduledExecutionTime = this.trigger.nextExecutionTime(this.triggerContext) ?: return null
         val initialDelay = (scheduledExecutionTime!!.toEpochMilli() - System.currentTimeMillis()).milliseconds
-        this.currentFuture = executor.async { asyncRun(initialDelay) }
+        val future = executor.async(start = CoroutineStart.LAZY) { asyncRun(initialDelay) }
+        this.currentFuture = future
+        if (cancelled.get()) future.cancel() else future.start()
         return this
     }
 
@@ -89,7 +98,7 @@ class SchedulingRunnable(
         mutex.withLock {
             this.scheduledExecutionTime ?: throw IllegalStateException("No scheduled execution")
             this.triggerContext.update(this.scheduledExecutionTime!!, actualExecutionTime, completionTime)
-            if (!obtainCurrentFuture().isCancelled) {
+            if (!cancelled.get()) {
                 schedule()
             }
         }
@@ -99,11 +108,16 @@ class SchedulingRunnable(
      * 委托执行任务插件
      */
     private suspend fun delegateRun() {
+        if (!PluginRuntime.enabled(plugin.originalClass)) return
         try {
             val schedulingBotApi = SchedulingBotApi(plugin.originalClass)
-            withPluginHook(schedulingBotApi, TaskPluginExecutionHook(plugin)) {
-                plugin.block.invoke(schedulingBotApi)
+            PluginRuntime.execute(plugin.originalClass) {
+                withPluginHook(schedulingBotApi, TaskPluginExecutionHook(plugin)) {
+                    plugin.block.invoke(schedulingBotApi)
+                }
             }
+        } catch (ex: CancellationException) {
+            currentCoroutineContext().ensureActive()
         } catch (ex: Throwable) {
             log().error("计划任务异常[${plugin.originalClass}]", ReflectionUtils.skipReflectionException(ex))
         }
@@ -132,7 +146,7 @@ class SchedulingRunnable(
     private suspend fun rescheduleAfterFailure() {
         val now = Instant.now()
         mutex.withLock {
-            if (obtainCurrentFuture().isCancelled) {
+            if (cancelled.get()) {
                 return
             }
             val scheduled = scheduledExecutionTime ?: now
@@ -150,10 +164,4 @@ class SchedulingRunnable(
         }
     }
 
-    /**
-     * 获取当前执行任务
-     */
-    private fun obtainCurrentFuture(): Deferred<Unit> {
-        return this.currentFuture!!
-    }
 }

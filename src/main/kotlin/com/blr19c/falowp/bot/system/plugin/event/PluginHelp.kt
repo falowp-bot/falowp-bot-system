@@ -19,8 +19,9 @@ import org.jsoup.Jsoup
 /**
  * 帮助程序
  */
-class PluginHelp(private val pluginList: List<PluginInfo>) : suspend (BotApi, HelpEvent) -> Unit {
-    private val pluginInfoRet = pluginList.map { it.plugin }.filter { !it.hidden }.map {
+class PluginHelp(pluginList: List<PluginInfo>) : suspend (BotApi, HelpEvent) -> Unit {
+    private val pluginList = pluginList.sortedBy { it.plugin.name }
+    private val pluginInfoRet = this.pluginList.map { it.plugin }.filter { !it.hidden }.map {
         mapOf(
             "name" to it.name,
             "desc" to it.desc,
@@ -29,7 +30,6 @@ class PluginHelp(private val pluginList: List<PluginInfo>) : suspend (BotApi, He
     }
 
     init {
-        pluginList.sortedBy { it.plugin.name }
         WebServer.registerRoute {
             post("/plugins") {
                 call.respond(pluginInfoRet)
@@ -84,13 +84,14 @@ class PluginHelp(private val pluginList: List<PluginInfo>) : suspend (BotApi, He
         }
         val htmlBody = Jsoup.parse(htmlString)
         val tagList = mutableListOf<String>()
-        for ((tag, pluginInfoList) in withPlugin(botApi).groupBy { it.plugin.tag }) {
+        for ([tag, pluginInfoList] in withPlugin(botApi).groupBy { it.plugin.tag }) {
             val cardList = mutableListOf<String>()
-            for ((_, plugin1) in pluginInfoList) {
-                if (plugin1.hidden && !helpEvent.showHidden) continue
-                if (!plugin1.enable && !helpEvent.showDisable) continue
-                val enablePart = if (plugin1.enable) "" else " disable"
-                val plugin = """<div class="plugin-info$enablePart">${plugin1.name}</div>"""
+            for (info in pluginInfoList) {
+                val pluginInfo = info.plugin
+                if (pluginInfo.hidden && !helpEvent.showHidden) continue
+                if (!pluginInfo.enable && !helpEvent.showDisable) continue
+                val enablePart = if (pluginInfo.enable) "" else " disable"
+                val plugin = """<div class="plugin-info$enablePart">${pluginInfo.name}</div>"""
                 val content = """<div class="card-content">$plugin</div>"""
                 val card = """<div class="card-item">$content</div>"""
                 cardList.add(card)

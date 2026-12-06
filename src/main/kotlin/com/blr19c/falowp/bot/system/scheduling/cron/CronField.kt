@@ -220,8 +220,8 @@ internal abstract class CronField protected constructor(private val type: Type) 
 
         private fun replaceOrdinals(value: String, names: Array<String>): String {
             var result = value.uppercase(Locale.ROOT)
-            for ((index, token) in names.withIndex()) {
-                result = result.replace(token, (index + 1).toString())
+            for ((index, value) in names.withIndex()) {
+                result = result.replace(value, (index + 1).toString())
             }
             return result
         }

@@ -4,6 +4,7 @@ import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.PluginInfo
+import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.plugin.hook.HookTypeEnum.*
 import java.util.concurrent.ConcurrentHashMap
 
@@ -26,6 +27,7 @@ object HookManager : Log {
      * 注册钩子插件
      */
     fun <T : Plugin.Listener.Hook> registerHook(hookPluginRegister: HookPluginRegister<T>) {
+        PluginRuntime.register(hookPluginRegister.originalClass)
         hookPlugins[hookPluginRegister.pluginId] = hookPluginRegister
     }
 
@@ -88,7 +90,7 @@ object HookManager : Log {
         hook: Plugin.Listener.Hook,
         plugin: HookPluginRegister<out Plugin.Listener.Hook>
     ): Boolean {
-        return plugin.listener.isInstance(hook)
+        return PluginRuntime.enabled(plugin.originalClass) && plugin.listener.isInstance(hook)
                 && plugin.match.customBlock?.invoke(pluginInfo) != false
     }
 }

@@ -6,17 +6,20 @@ import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.json.foldPath
 import com.blr19c.falowp.bot.system.json.safeString
 import com.blr19c.falowp.bot.system.json.safeStringOrNull
+import com.blr19c.falowp.bot.system.runtime.ConfigChangedEvent
+import com.blr19c.falowp.bot.system.runtime.SystemEvents
 import com.blr19c.falowp.bot.system.utils.ResourceUtils
 import com.blr19c.falowp.bot.system.utils.ScanUtils.configPath
 import com.blr19c.falowp.bot.system.utils.ScanUtils.pluginPath
+import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.NullNode
+import tools.jackson.databind.node.ObjectNode
 import tools.jackson.dataformat.yaml.YAMLFactory
 import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.module.kotlin.convertValue
-import java.io.InputStream
 
 /**
  * 资源&配置
@@ -58,6 +61,72 @@ private val applicationConfig by lazy {
         subConfig?.let { applicationYaml = applicationYaml.merge(it) }
     }
     applicationYaml
+}
+
+@Volatile
+private var runtimeConfig = Json.objectMapper().createObjectNode()
+
+@Volatile
+private var runtimeApplicationConfig: JacksonYAMLValue? = null
+
+/**
+ * 当前配置(运行时配置优先)
+ */
+private fun currentApplicationConfig(): JacksonYAMLValue {
+    return runtimeApplicationConfig ?: applicationConfig
+}
+
+/**
+ * 覆盖运行时配置中的字段
+ */
+private fun mergeConfig(base: JsonNode, changes: JsonNode): JsonNode {
+    if (!base.isObject || !changes.isObject) return changes
+    val result = Json.objectMapper().createObjectNode()
+    (base.propertyNames() + changes.propertyNames()).forEach { key ->
+        val value = changes.path(key)
+        result.set(key, if (value.isMissingNode) base.path(key) else mergeConfig(base.path(key), value))
+    }
+    return result
+}
+
+/**
+ * 修改运行时配置,重启后恢复文件配置
+ *
+ * @param key 完整配置路径
+ * @param value 配置值,null表示恢复文件配置
+ */
+@Synchronized
+fun updateConfig(key: String, value: JsonNode?) {
+    val segments = key.split('.')
+    require(segments.all { it.isNotBlank() }) { "配置路径不能为空" }
+    val root = Json.readJsonNode(Json.toJsonString(runtimeConfig)) as ObjectNode
+    var node = root
+    val parents = mutableListOf<Pair<ObjectNode, String>>()
+    for (segment in segments.dropLast(1)) {
+        val child = node.path(segment)
+        if ((value == null || value.isNull) && !child.isObject) return
+        parents.add(node to segment)
+        if (child.isObject) {
+            node = child as ObjectNode
+        } else {
+            val next = Json.objectMapper().createObjectNode()
+            node.set(segment, next)
+            node = next
+        }
+    }
+    if (value == null || value.isNull) {
+        node.remove(segments.last())
+        for ([parent, segment] in parents.asReversed()) {
+            if (!node.isEmpty) break
+            parent.remove(segment)
+            node = parent
+        }
+    } else {
+        node.set(segments.last(), Json.readJsonNode(Json.toJsonString(value)))
+    }
+    runtimeConfig = root
+    runtimeApplicationConfig = JacksonYAMLValue(mergeConfig(applicationConfig.toJsonNode(), root))
+    SystemEvents.publish(ConfigChangedEvent(key))
 }
 
 private val configDefaultValue: (String) -> String = { throw IllegalArgumentException("未找到配置:$it") }
@@ -109,6 +178,13 @@ open class JacksonYAMLValue(
             return firstValue.mapNotNull { it.safeString() }.toList()
         }
         return null
+    }
+
+    /**
+     * 获取配置节点
+     */
+    open fun toJsonNode(): JsonNode {
+        return jsonNode
     }
 
     /**
@@ -175,10 +251,33 @@ internal class JacksonYAMLMergeValue(
     }
 
     /**
+     * 获取合并后的配置节点
+     */
+    override fun toJsonNode(): JsonNode {
+        val left = first.toJsonNode()
+        val right = second.toJsonNode()
+        if (left.isMissingNode || left.isNull) return right
+        if (right.isMissingNode || right.isNull) return left
+        if (left.isObject && right.isObject) {
+            val result = Json.objectMapper().createObjectNode()
+            (left.propertyNames() + right.propertyNames()).forEach { key ->
+                result.set(key, first.getConfig(key).merge(second.getConfig(key)).toJsonNode())
+            }
+            return result
+        }
+        if (left.isArray && right.isArray) {
+            val result = Json.objectMapper().createArrayNode()
+            (left.iterator().asSequence() + right.iterator().asSequence()).distinct().forEach { result.add(it) }
+            return result
+        }
+        return left
+    }
+
+    /**
      * 合并为Map
      */
     override fun toMap(): Map<String, Any?> {
-        return first.toMap() + second.toMap()
+        return Json.objectMapper().convertValue(toJsonNode())
     }
 }
 
@@ -190,7 +289,7 @@ fun configProperty(
     defaultValue: (String) -> String = configDefaultValue
 ): String {
     val finalKey = key.takeIf { !it.endsWith(".") } ?: key.dropLast(1)
-    return applicationConfig.getStringOrNull(finalKey) ?: defaultValue.invoke(finalKey)
+    return currentApplicationConfig().getStringOrNull(finalKey) ?: defaultValue.invoke(finalKey)
 }
 
 
@@ -202,7 +301,7 @@ fun configListProperty(
     defaultValue: (String) -> List<String> = configDefaultListValue
 ): List<String> {
     val finalKey = key.takeIf { !it.endsWith(".") } ?: key.dropLast(1)
-    return applicationConfig.getListStringOrNull(finalKey) ?: defaultValue.invoke(finalKey)
+    return currentApplicationConfig().getListStringOrNull(finalKey) ?: defaultValue.invoke(finalKey)
 }
 
 
@@ -211,7 +310,7 @@ fun configListProperty(
  */
 fun configList(key: String): List<JacksonYAMLValue> {
     val finalKey = key.takeIf { !it.endsWith(".") } ?: key.dropLast(1)
-    return applicationConfig.getListConfig(finalKey)
+    return currentApplicationConfig().getListConfig(finalKey)
 }
 
 /**
@@ -219,7 +318,7 @@ fun configList(key: String): List<JacksonYAMLValue> {
  */
 fun config(key: String): JacksonYAMLValue {
     val finalKey = key.takeIf { !it.endsWith(".") } ?: key.dropLast(1)
-    return applicationConfig.getConfig(finalKey)
+    return currentApplicationConfig().getConfig(finalKey)
 }
 
 

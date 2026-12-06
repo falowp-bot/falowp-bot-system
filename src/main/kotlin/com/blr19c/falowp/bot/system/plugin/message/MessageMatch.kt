@@ -136,7 +136,8 @@ data class MessageMatch(
      * 检查消息是否匹配
      */
     fun checkMath(receiveMessage: ReceiveMessage): Boolean {
-        return this.regex?.matches(receiveMessage.content.message) != false
+        return (this.auth?.code ?: Int.MIN_VALUE) <= receiveMessage.sender.auth.code
+                && this.regex?.matches(receiveMessage.content.message) != false
                 && this.sendId?.contains(receiveMessage.sender.id) != false
                 && this.sourceType?.equals(receiveMessage.source.type) != false
                 && this.messageType?.equals(receiveMessage.messageType) != false

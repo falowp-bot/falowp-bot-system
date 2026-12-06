@@ -6,7 +6,19 @@ import kotlin.reflect.KClass
 /**
  * 定时任务支持
  */
+@Suppress("SameReturnValue")
 interface SchedulingBotApiSupport {
+
+    /**
+     * 协议适配器运行标识,未实现时仅支持旧的自动选择方式
+     */
+    fun adapterId(): String? = null
+
+    /**
+     * 机器人账号
+     */
+    fun botId(): String? = null
+
 
     /**
      * @param receiveId 接收人id

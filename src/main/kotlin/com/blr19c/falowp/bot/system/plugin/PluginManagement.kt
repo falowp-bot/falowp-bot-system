@@ -12,20 +12,23 @@ import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
 import com.blr19c.falowp.bot.system.plugin.message.MessagePluginInfo
 import com.blr19c.falowp.bot.system.plugin.message.MessagePluginRegister
 import com.blr19c.falowp.bot.system.plugin.message.QueueMessagePluginRegister
+import com.blr19c.falowp.bot.system.runtime.MessageReceivedEvent
+import com.blr19c.falowp.bot.system.runtime.SystemEvents
 import com.blr19c.falowp.bot.system.systemConfigListProperty
 import com.blr19c.falowp.bot.system.utils.ScanUtils
-import kotlinx.coroutines.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.reflect.KClass
 import kotlin.reflect.full.primaryConstructor
 import kotlin.streams.asSequence
+import kotlinx.coroutines.*
 
 /**
  * 插件管理
  */
 object PluginManagement : Log {
 
+    private val disabledMessages = ConcurrentHashMap.newKeySet<String>()
     private val messagePlugins = CopyOnWriteArrayList<MessagePluginRegister>()
     private val queueMessageInfos = ConcurrentHashMap<String, QueueMessagePluginRegister>()
     private val queueMessagePlugins = ConcurrentHashMap<String, ChannelQueue<BotApiJob>>()
@@ -35,7 +38,8 @@ object PluginManagement : Log {
      * 注册消息插件
      */
     fun registerMessage(pluginRegister: MessagePluginRegister) {
-        messagePlugins.add(pluginRegister)
+        PluginRuntime.register(pluginRegister.originalClass)
+        messagePlugins.addIfAbsent(pluginRegister)
     }
 
     /**
@@ -43,17 +47,21 @@ object PluginManagement : Log {
      */
     fun unregisterMessage(pluginRegister: MessagePluginRegister) {
         messagePlugins.remove(pluginRegister)
+        disabledMessages.remove(pluginRegister.pluginId)
     }
 
     /**
      * 注册消息插件
      */
     fun registerMessage(pluginRegister: QueueMessagePluginRegister) {
-        messagePlugins.add(pluginRegister.messagePluginRegister)
+        PluginRuntime.register(pluginRegister.originalClass)
+        require(!queueMessageInfos.containsKey(pluginRegister.pluginId)) { "队列消息插件已注册:${pluginRegister.pluginId}" }
+        messagePlugins.addIfAbsent(pluginRegister.messagePluginRegister)
         queueMessageInfos[pluginRegister.pluginId] = pluginRegister
-        queueMessagePlugins[pluginRegister.pluginId] = ChannelQueue(capacity = pluginRegister.queueCapacity)
+        val channel = ChannelQueue<BotApiJob>(capacity = pluginRegister.queueCapacity)
+        queueMessagePlugins[pluginRegister.pluginId] = channel
         executor.launch {
-            queueMessagePlugins[pluginRegister.pluginId]!!.drainTo { botApiJob ->
+            channel.drainTo { botApiJob ->
                 botApiJob.job.start()
                 botApiJob.job.join()
             }
@@ -65,6 +73,7 @@ object PluginManagement : Log {
      */
     fun unregisterMessage(pluginRegister: QueueMessagePluginRegister) {
         messagePlugins.remove(pluginRegister.messagePluginRegister)
+        disabledMessages.remove(pluginRegister.pluginId)
         queueMessageInfos.remove(pluginRegister.pluginId)
         queueMessagePlugins.remove(pluginRegister.pluginId)?.close()
     }
@@ -73,7 +82,10 @@ object PluginManagement : Log {
      * 获取消息类插件信息
      */
     fun messagePluginInfos(): List<MessagePluginInfo> {
-        return messagePlugins.map(::MessagePluginInfo)
+        return messagePlugins.map {
+            val enabled = it.plugin.enable && it.pluginId !in disabledMessages && PluginRuntime.enabled(it.originalClass)
+            MessagePluginInfo(it).copy(pluginEnable = enabled)
+        }
     }
 
     /**
@@ -85,14 +97,49 @@ object PluginManagement : Log {
     suspend fun BotApi.invokeMessagePlugin(pluginId: String, args: Array<String> = emptyArray()) {
         val plugin = messagePlugins.find { it.pluginId == pluginId }
             ?: throw IllegalArgumentException("未找到消息类插件:$pluginId")
-        try {
-            withPluginHook(this, MessagePluginExecutionHook(this.receiveMessage, plugin)) {
-                plugin.block(this, args)
-            }
-        } catch (exception: Throwable) {
-            log().error("插件:${plugin.originalClass}处理失败", exception)
-            throw exception
+        check(PluginRuntime.enabled(plugin.originalClass)) { "插件未启用:${plugin.originalClass}" }
+        require(pluginId !in disabledMessages) { "消息插件已停用:$pluginId" }
+        if ((plugin.match.auth?.code ?: Int.MIN_VALUE) > receiveMessage.sender.auth.code) {
+            throw SecurityException("没有调用消息插件的权限:$pluginId")
         }
+        val match = plugin.match.copy(regex = null, atMe = null)
+        require(match.checkMath(receiveMessage)) { "当前上下文不支持消息插件:$pluginId" }
+        coroutineScope {
+            val botApi = this@invokeMessagePlugin as? PluginBotApi ?: PluginBotApi(this@invokeMessagePlugin)
+            val job = async(start = CoroutineStart.LAZY) {
+                PluginRuntime.execute(plugin.originalClass) {
+                    var executed = false
+                    withPluginHook(botApi, MessagePluginExecutionHook(receiveMessage, plugin)) {
+                        plugin.block(botApi, args)
+                        executed = true
+                    }
+                    check(executed) { "消息插件调用已被Hook终止:$pluginId" }
+                }
+            }
+            PluginRuntime.track(plugin.originalClass, job)
+            val channel = queueMessagePlugins[pluginId]
+            if (channel == null) {
+                job.start()
+            } else if (!channel.offer(BotApiJob(botApi, job))) {
+                job.cancel()
+                throw IllegalStateException("消息插件队列已满:$pluginId")
+            }
+            //等待队列消费时不能调用await,否则会提前启动懒加载任务
+            if (channel != null) {
+                val completion = CompletableDeferred<Unit>()
+                job.invokeOnCompletion { completion.complete(Unit) }
+                completion.await()
+            }
+            job.await()
+        }
+    }
+
+    /**
+     * 设置消息插件是否启用
+     */
+    fun enableMessage(pluginId: String, enable: Boolean) {
+        require(messagePlugins.any { it.pluginId == pluginId }) { "未找到消息插件:$pluginId" }
+        if (enable) disabledMessages.remove(pluginId) else disabledMessages.add(pluginId)
     }
 
     /**
@@ -136,6 +183,7 @@ object PluginManagement : Log {
             log().info("接收到消息:$receiveMessage")
             val botApi = botApiClass.primaryConstructor!!.call(receiveMessage, botApiClass) as BotApi
             withPluginHook(PluginBotApi(botApi), ReceiveMessageHook(receiveMessage)) {
+                SystemEvents.publish(MessageReceivedEvent(receiveMessage, PluginBotApi(botApi)))
                 executePlugin(receiveMessage, botApiClass)
             }
         }.invokeOnCompletion { exception ->
@@ -149,7 +197,7 @@ object PluginManagement : Log {
      */
     private suspend fun <T : BotApi> executePlugin(message: ReceiveMessage, botApiClass: KClass<T>) = coroutineScope {
         val allPluginJob = mutableListOf<Job>()
-        for (plugin in messagePlugins.filter { it.match.checkMath(message) }) {
+        for (plugin in messagePlugins.filter { it.pluginId !in disabledMessages && PluginRuntime.enabled(it.originalClass) && it.match.checkMath(message) }) {
             val originalBotApi = botApiClass.primaryConstructor!!.call(message, plugin.originalClass) as BotApi
             val botApiJob = this.buildJob(message, plugin, originalBotApi)
             if (!executeQueueMessagePlugin(plugin, botApiJob)) {
@@ -170,13 +218,14 @@ object PluginManagement : Log {
         if (!queueMessageInfos.containsKey(plugin.pluginId)) {
             return false
         }
-        val queueMessageInfo = queueMessageInfos[plugin.pluginId]!!
+        val [_, _, onSuccess, onOverFlow] = queueMessageInfos[plugin.pluginId]!!
 
         val channel = queueMessagePlugins[plugin.pluginId]!!
         if (channel.offer(botApiJob)) {
-            queueMessageInfo.onSuccess.invoke(botApiJob.botApi, channel.size())
+            onSuccess.invoke(botApiJob.botApi, channel.size())
         } else {
-            queueMessageInfo.onOverFlow.invoke(botApiJob.botApi)
+            botApiJob.job.cancel()
+            onOverFlow.invoke(botApiJob.botApi)
         }
         return true
     }
@@ -193,10 +242,13 @@ object PluginManagement : Log {
         val botApi = PluginBotApi(originalBotApi)
         val args = plugin.match.regex?.find(message.content.message)?.destructured?.toList() ?: listOf()
         val job = launch(start = CoroutineStart.LAZY) {
-            withPluginHook(botApi, MessagePluginExecutionHook(message, plugin)) {
-                plugin.block(botApi, args.toTypedArray())
+            PluginRuntime.execute(plugin.originalClass) {
+                withPluginHook(botApi, MessagePluginExecutionHook(message, plugin)) {
+                    plugin.block(botApi, args.toTypedArray())
+                }
             }
         }
+        PluginRuntime.track(plugin.originalClass, job)
         job.invokeOnCompletion { exception ->
             exception?.let { log().error("插件:${plugin.originalClass}处理失败", exception) }
         }
@@ -207,8 +259,11 @@ object PluginManagement : Log {
      * 初始化插件工具类
      */
     private fun initPluginUtils(plugin: Class<*>) {
-        if (plugin.isAnnotationPresent(PluginUtils::class.java)) {
-            plugin.kotlin.objectInstance
+        if (!plugin.isAnnotationPresent(PluginUtils::class.java)) return
+        PluginRuntime.withOwner(plugin.kotlin) {
+            val instance = plugin.kotlin.objectInstance
+                ?: throw IllegalStateException("插件工具类必须声明为object:${plugin.name}")
+            PluginRuntime.attach(instance)
         }
     }
 
@@ -218,7 +273,9 @@ object PluginManagement : Log {
     private fun initPlugin(plugin: Class<*>): PluginInfo? {
         val annotation = plugin.getAnnotation(Plugin::class.java) ?: return null
         if (!annotation.enable) return null
-        return PluginInfo(plugin.constructors.first().newInstance(), annotation)
+        val instance = PluginRuntime.withOwner(plugin.kotlin) { plugin.constructors.first().newInstance() }
+        PluginRuntime.attach(instance)
+        return PluginInfo(instance, annotation)
     }
 
     /**

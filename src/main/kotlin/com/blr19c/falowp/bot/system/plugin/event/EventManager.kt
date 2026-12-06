@@ -6,13 +6,17 @@ import com.blr19c.falowp.bot.system.listener.events.HelpEvent
 import com.blr19c.falowp.bot.system.listener.hooks.EventPluginExecutionHook
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.PluginInfo
+import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
+import com.blr19c.falowp.bot.system.runtime.PluginPublishedEvent
+import com.blr19c.falowp.bot.system.runtime.SystemEvents
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.reflect.KClass
 
 /**
  * 事件类插件管理
@@ -36,8 +40,9 @@ object EventManager : Log {
      * 注册事件
      */
     fun <T : Plugin.Listener.Event> registerEvent(pluginRegister: EventPluginRegister<T>) {
+        PluginRuntime.register(pluginRegister.originalClass)
         eventPlugins.compute(pluginRegister.listener) { _, v ->
-            v?.let { it + listOf(pluginRegister) } ?: listOf(pluginRegister)
+            v?.let { (it + listOf(pluginRegister)).distinct() } ?: listOf(pluginRegister)
         }
     }
 
@@ -54,12 +59,17 @@ object EventManager : Log {
      * 处理事件
      */
     fun <T : Plugin.Listener.Event> publishEvent(botApi: BotApi, event: T) {
-        eventPlugins[event::class]?.forEach {
-            executor.launch {
-                withPluginHook(botApi, EventPluginExecutionHook(event, it)) {
-                    it.publish(botApi, event)
+        SystemEvents.publish(PluginPublishedEvent(event, botApi))
+        eventPlugins[event::class]?.filter { PluginRuntime.enabled(it.originalClass) }?.forEach {
+            val job = executor.launch(start = CoroutineStart.LAZY) {
+                PluginRuntime.execute(it.originalClass) {
+                    withPluginHook(botApi, EventPluginExecutionHook(event, it)) {
+                        it.publish(botApi, event)
+                    }
                 }
             }
+            PluginRuntime.track(it.originalClass, job)
+            job.start()
         }
     }
 

@@ -1,4 +1,5 @@
 val kotlinxCoroutinesVersion: String = project.property("kotlinxCoroutinesVersion").toString()
+val kotlinxSerializationVersion: String = project.property("kotlinxSerializationVersion").toString()
 val ktorVersion: String = project.property("ktorVersion").toString()
 val logbackVersion: String = project.property("logbackVersion").toString()
 val jacksonVersion: String = project.property("jacksonVersion").toString()
@@ -6,10 +7,10 @@ val jsoupVersion: String = project.property("jsoupVersion").toString()
 val guavaVersion: String = project.property("guavaVersion").toString()
 val playwrightVersion: String = project.property("playwrightVersion").toString()
 val jetbrainsAnnotationsVersion: String = project.property("jetbrainsAnnotationsVersion").toString()
-val kotlinVersion: String = "2.4.21"
+val kotlinVersion: String = "2.5.0"
 
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
     id("io.github.ben-manes.versions") version "0.67.0"
     id("com.vanniktech.maven.publish") version "0.37.0"
     id("signing")
@@ -31,6 +32,9 @@ dependencies {
 
     //kotlinx-coroutines
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:$kotlinxCoroutinesVersion")
+
+    //kotlinx-serialization
+    api(platform("org.jetbrains.kotlinx:kotlinx-serialization-bom:$kotlinxSerializationVersion"))
 
     // Ktor server
     api("io.ktor:ktor-server-core-jvm:$ktorVersion")

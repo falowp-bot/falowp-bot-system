@@ -4,6 +4,7 @@ package com.blr19c.falowp.bot.system.plugin.hook
 
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.PluginRegister
+import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.utils.ScanUtils.getCallerClass
 import kotlin.reflect.KClass
 
@@ -53,6 +54,8 @@ data class HookPluginRegister<T : Plugin.Listener.Hook>(
      */
     suspend fun hook(hookJoinPoint: HookJoinPoint, event: Any) {
         @Suppress("UNCHECKED_CAST")//因为data class无法使用reified，导致T被擦出无法正确识别T
-        block.invoke(hookJoinPoint, event as T)
+        PluginRuntime.execute(originalClass) {
+            block.invoke(hookJoinPoint, event as T)
+        }
     }
 }
