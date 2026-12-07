@@ -18,7 +18,7 @@ data class MessageMatch(
      */
     val auth: ApiAuth? = null,
     /**
-     * 仅响应@机器人的
+     * true时仅响应群聊@机器人或私聊,false/null不限制
      */
     val atMe: Boolean? = null,
     /**
@@ -142,7 +142,7 @@ data class MessageMatch(
                 && this.sourceType?.equals(receiveMessage.source.type) != false
                 && this.messageType?.equals(receiveMessage.messageType) != false
                 && this.adapterId?.equals(receiveMessage.adapter.id) != false
-                && this.atMe?.let { receiveMessage.atMe() } != false
+                && (this.atMe != true || receiveMessage.atMe())
                 && this.customBlock?.invoke(receiveMessage) != false
     }
 }

@@ -2,11 +2,11 @@ package com.blr19c.falowp.bot.system.api
 
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.plugin.Plugin
+import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.plugin.event.EventBotApi
 import com.blr19c.falowp.bot.system.plugin.event.EventManager
 import com.blr19c.falowp.bot.system.plugin.event.eventBotApi
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import kotlin.coroutines.CoroutineContext
@@ -17,8 +17,12 @@ import kotlin.reflect.KClass
  */
 abstract class BotApi(val receiveMessage: ReceiveMessage, val originalClass: KClass<*>) : Log, CoroutineScope {
 
+    /**
+     * 插件管理的异步任务上下文
+     * launch/async启动独立后台任务,随插件停用而取消,不绑定单次消息或能力调用
+     */
     override val coroutineContext: CoroutineContext
-        get() = Dispatchers.Default
+        get() = PluginRuntime.coroutineContext(originalClass)
 
     override fun Log.log(): Logger {
         return LoggerFactory.getLogger(originalClass.java)

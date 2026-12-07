@@ -10,6 +10,8 @@ import tools.jackson.databind.JsonNode
 
 /**
  * 能力
+ * 本次调用的工作使用coroutineScope组织,其子协程完成后调用才结束
+ * BotApi.launch/async属于插件后台任务,不随本次调用完成或取消
  *
  * @param id 稳定的能力标识
  * @param inputSchema 输入参数说明

@@ -7,6 +7,7 @@ import tools.jackson.databind.JsonNode
 
 /**
  * 能力注册器
+ * block及其结构化子协程属于本次调用,BotApi启动的后台任务属于插件生命周期
  */
 class CapabilityRegister(
     val info: CapabilityInfo,

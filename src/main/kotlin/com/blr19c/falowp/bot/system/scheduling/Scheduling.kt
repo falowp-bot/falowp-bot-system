@@ -42,6 +42,7 @@ object Scheduling : Log {
     /**
      * 注册任务
      */
+    @Synchronized
     fun registerTask(pluginRegister: TaskPluginRegister) {
         PluginRuntime.register(pluginRegister.originalClass)
         require(executorTaskList.none { it.plugin.pluginId == pluginRegister.pluginId }) { "定时任务已注册:${pluginRegister.pluginId}" }
@@ -52,11 +53,10 @@ object Scheduling : Log {
      * 取消注册任务
      */
     fun unregisterTask(pluginRegister: TaskPluginRegister) {
+        val task = executorTaskList.singleOrNull { it.plugin.pluginId == pluginRegister.pluginId } ?: return
         executor.launch {
-            executorTaskList.singleOrNull { it.plugin.pluginId == pluginRegister.pluginId }?.let {
-                it.cancel()
-                executorTaskList.remove(it)
-            }
+            task.cancel()
+            executorTaskList.remove(task)
         }
     }
 
@@ -82,23 +82,14 @@ object Scheduling : Log {
     /**
      * 初始化定时任务
      */
+    @Synchronized
     fun configure() {
         log().info("初始化(周期/cron)任务")
         PluginRuntime.register(GreetingTask::class)
-        val systemTasks = initSystemTasks()
-        executorTaskList.addAll(systemTasks)
+        registerTask(GreetingTask.goodMorning)
+        registerTask(GreetingTask.goodNight)
         log().info("已加载的(周期/cron)任务数量:{}", executorTaskList.size)
         log().info("初始化(周期/cron)任务完成")
-    }
-
-    /**
-     * 初始化系统内置任务
-     */
-    private fun initSystemTasks(): List<SchedulingRunnable> {
-        return listOf(
-            schedulingRunnable(GreetingTask.goodMorning),
-            schedulingRunnable(GreetingTask.goodNight)
-        )
     }
 
     /**

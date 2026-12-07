@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.system.web
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.json.jackson3
+import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.scheduling.api.SchedulingBotApi
 import com.blr19c.falowp.bot.system.systemConfigProperty
 import com.blr19c.falowp.bot.system.utils.ScanUtils
@@ -39,7 +40,9 @@ object WebServer : Log {
      * 注册动态路由
      */
     fun registerRoute(route: RouteDsl.() -> Unit) {
-        routes.add(RouteContext(route, ScanUtils.getLambdaCallerClass(route)))
+        val originalClass = PluginRuntime.currentOwner() ?: ScanUtils.getLambdaCallerClass(route)
+        PluginRuntime.register(originalClass)
+        routes.add(RouteContext(route, originalClass))
     }
 }
 
@@ -72,11 +75,24 @@ private fun Application.module() {
 /**
  * 注册插件动态路由
  */
-private fun Application.registerDynamicRoute(routes: List<RouteContext>) {
+internal fun Application.registerDynamicRoute(routes: List<RouteContext>) {
     routing {
         routes.forEach { route ->
+            PluginRuntime.register(route.originalClass)
+            //每个插件使用独立路由节点,保持原有接口路径
+            val pluginRoute = createChild(object : RouteSelector() {
+                override suspend fun evaluate(
+                    context: RoutingResolveContext,
+                    segmentIndex: Int
+                ): RouteSelectorEvaluation {
+                    return RouteSelectorEvaluation.Transparent
+                }
+            })
+            pluginRoute.install(PluginRouteLifecycle) {
+                originalClass = route.originalClass
+            }
             val schedulingBotApi = SchedulingBotApi(route.originalClass)
-            route.route(RouteDsl(this, schedulingBotApi))
+            route.route(RouteDsl(pluginRoute, schedulingBotApi))
         }
     }
 }

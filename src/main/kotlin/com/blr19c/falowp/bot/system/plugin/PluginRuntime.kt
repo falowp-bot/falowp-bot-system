@@ -1,5 +1,7 @@
 package com.blr19c.falowp.bot.system.plugin
 
+import com.blr19c.falowp.bot.system.Log
+import com.blr19c.falowp.bot.system.capability.CapabilityAuthorization
 import com.blr19c.falowp.bot.system.runtime.PluginStateEvent
 import com.blr19c.falowp.bot.system.runtime.SystemEvents
 import java.util.concurrent.ConcurrentHashMap
@@ -40,7 +42,7 @@ data class PluginRuntimeInfo(val id: String, val state: PluginState, val running
 /**
  * 插件运行管理
  */
-object PluginRuntime {
+object PluginRuntime : Log {
     private val entries = ConcurrentHashMap<KClass<*>, Entry>()
     private val owner = ThreadLocal<KClass<*>?>()
 
@@ -89,6 +91,18 @@ object PluginRuntime {
     }
 
     /**
+     * 获取插件异步任务上下文,停用后返回已取消的作用域
+     */
+    internal fun coroutineContext(originalClass: KClass<*>): CoroutineContext {
+        val entry = entries.computeIfAbsent(originalClass) { Entry() }
+        val job = synchronized(entry) { entry.scopeJob }
+        val exceptionHandler = CoroutineExceptionHandler { _, exception ->
+            log().error("插件:${originalClass}异步任务执行失败", exception)
+        }
+        return Dispatchers.Default + job + exceptionHandler + Execution(setOf(originalClass)) + CapabilityAuthorization.inherit()
+    }
+
+    /**
      * 获取插件运行信息
      */
     fun infos(): List<PluginRuntimeInfo> {
@@ -117,7 +131,7 @@ object PluginRuntime {
         val entry = entries.computeIfAbsent(originalClass) { Entry() }
         val job = currentCoroutineContext().job
         synchronized(entry) {
-            check(entry.state == PluginState.ENABLED) { "插件未启用:${originalClass.java.name}" }
+            if (entry.state != PluginState.ENABLED) throw PluginUnavailableException(originalClass)
             entry.jobs.add(job)
         }
         try {
@@ -159,9 +173,12 @@ object PluginRuntime {
             change(originalClass, entry, PluginState.DISABLING)
             try {
                 withTimeout(timeoutMillis.milliseconds) {
+                    val scopeJob = synchronized(entry) { entry.scopeJob }
                     val jobs = synchronized(entry) { entry.jobs.toList() }
+                    scopeJob.cancel(CancellationException("插件已停用"))
                     jobs.forEach { it.cancel(CancellationException("插件已停用")) }
                     jobs.joinAll()
+                    scopeJob.join()
                     (entry.instance as? PluginLifecycle)?.onDisable()
                 }
                 change(originalClass, entry, PluginState.DISABLED)
@@ -181,11 +198,13 @@ object PluginRuntime {
         entry.mutex.withLock {
             if (synchronized(entry) { entry.state == PluginState.ENABLED }) return
             check(synchronized(entry) { entry.state == PluginState.DISABLED }) { "插件资源尚未清理,请先完成停用" }
+            synchronized(entry) { entry.scopeJob = SupervisorJob() }
             change(originalClass, entry, PluginState.ENABLING)
             try {
                 withTimeout(timeoutMillis.milliseconds) { (entry.instance as? PluginLifecycle)?.onEnable() }
                 change(originalClass, entry, PluginState.ENABLED)
             } catch (ex: Throwable) {
+                synchronized(entry) { entry.scopeJob }.cancel(CancellationException("插件启用失败"))
                 change(originalClass, entry, PluginState.FAILED, ex.message)
                 throw ex
             }
@@ -193,7 +212,8 @@ object PluginRuntime {
     }
 
     private fun snapshot(type: KClass<*>, entry: Entry): PluginRuntimeInfo = synchronized(entry) {
-        PluginRuntimeInfo(type.java.name, entry.state, entry.jobs.size, entry.error)
+        val jobs = entry.jobs + entry.scopeJob.children.toList()
+        PluginRuntimeInfo(type.java.name, entry.state, jobs.size, entry.error)
     }
 
     private fun change(type: KClass<*>, entry: Entry, state: PluginState, error: String? = null) {
@@ -207,6 +227,7 @@ object PluginRuntime {
     private class Entry {
         val mutex = Mutex()
         val jobs = mutableSetOf<Job>()
+        var scopeJob = SupervisorJob()
         var state = PluginState.ENABLED
         var instance: Any? = null
         var error: String? = null
@@ -216,3 +237,9 @@ object PluginRuntime {
         companion object Key : CoroutineContext.Key<Execution>
     }
 }
+
+/**
+ * 插件未启用异常
+ */
+internal class PluginUnavailableException(val originalClass: KClass<*>) :
+    IllegalStateException("插件未启用:${originalClass.java.name}")

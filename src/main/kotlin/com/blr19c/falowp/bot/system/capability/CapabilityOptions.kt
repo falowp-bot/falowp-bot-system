@@ -3,7 +3,7 @@ package com.blr19c.falowp.bot.system.capability
 /**
  * 能力执行选项
  *
- * @param timeoutMillis 执行超时时间,不包含提交前的鉴权
+ * @param timeoutMillis 执行授权和能力处理函数的超时时间,不包含提交前检查和输入输出校验
  */
 data class CapabilityOptions(val timeoutMillis: Long = 60000) {
     init {

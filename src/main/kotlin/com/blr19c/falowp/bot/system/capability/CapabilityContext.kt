@@ -5,17 +5,22 @@ import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.api.BotMessageContext
 import com.blr19c.falowp.bot.system.api.BotTarget
+import com.blr19c.falowp.bot.system.api.SourceTypeEnum
+import com.blr19c.falowp.bot.system.plugin.withOwner
 import kotlin.reflect.KClass
 
 /**
  * 能力调用上下文
  *
- * @param callerId 调用人标识(应包含平台和会话范围)
- * @param auth 调用人权限
+ * @param callerId 调用来源标识(应包含平台和会话范围),用于记录归属
+ * @param auth 本次调用的基础权限上限,扩展授权只能收窄
  * @param capabilities 可调用的能力,null表示不限制
  * @param botApi 当前机器人,不涉及消息时可以不指定
  * @param message 主动调用消息插件时指定的用户和会话信息
- * @param target 明确的机器人调用目标,指定后优先于botApi
+ * @param target 明确的机器人调用目标,指定后忽略botApi,消息上下文仅使用message
+ * @param identity 可信入口确认的执行身份,不能由模型或请求参数自行指定
+ * @param allowedTargets 允许操作的机器人目标,null不限制,空集合不允许操作机器人目标
+ * @param authorizers 必须通过的授权提供方,缺失或停用时拒绝执行
  */
 data class CapabilityContext(
     val callerId: String,
@@ -24,6 +29,9 @@ data class CapabilityContext(
     val botApi: BotApi? = null,
     val target: BotTarget? = null,
     val message: BotMessageContext? = null,
+    val identity: CapabilityIdentity = identity(callerId, botApi),
+    val allowedTargets: Set<BotTarget>? = null,
+    val authorizers: Set<String> = CapabilityAuthorization.providerIds(),
 ) {
     init {
         require(message == null || target != null) { "消息上下文必须指定调用目标" }
@@ -38,18 +46,82 @@ data class CapabilityContext(
     }
 
     /**
-     * 获取当前机器人
+     * 获取收到消息时的原始机器人,指定target时应使用resolveBotApi
      */
     fun requireBotApi(): BotApi {
+        check(target == null) { "指定调用目标时请使用resolveBotApi" }
         return botApi ?: throw IllegalStateException("当前调用没有指定机器人")
     }
 
     /**
-     * 获取明确指定的机器人,不依赖收到消息
+     * 按target优先规则获取机器人,统一绑定调用插件归属
      */
     suspend fun resolveBotApi(originalClass: KClass<*>): BotApi {
-        if (target != null) return AdapterApplication.resolveBot(target, originalClass, message, auth)
-        return requireBotApi()
+        checkTarget()
+        val bot = if (target != null) AdapterApplication.resolveBot(target, originalClass, message, auth)
+        else requireBotApi()
+        return bot.withOwner(originalClass)
+    }
+
+    /**
+     * 获取直接调用消息插件的机器人,校验与实际使用同一份消息上下文
+     */
+    suspend fun resolveMessageBotApi(originalClass: KClass<*>): BotApi {
+        if (target != null) {
+            require(message != null) { "指定调用目标时必须同时指定用户和会话上下文" }
+        } else {
+            val received = requireBotApi().receiveMessage
+            require(received.sender.id.isNotBlank() && received.source.id.isNotBlank()
+                    && received.source.type in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)) {
+                "调用消息插件必须指定用户和群聊或私聊上下文"
+            }
+        }
+        return resolveBotApi(originalClass)
+    }
+
+    /**
+     * 保存定时调用所需身份和目标,不持有机器人实例或原消息资源
+     * 从收到的消息提取用户和会话,不复制文本、附件和引用
+     * 显式传入的message作为调用参数保留
+     */
+    internal fun snapshotForTask(): CapabilityContext {
+        val context = CapabilityAuthorization.prepare(this)
+        if (target != null || botApi == null) {
+            return context.copy(botApi = null)
+        }
+        val received = botApi.receiveMessage
+        val savedTarget = AdapterApplication.targetOf(botApi)
+        val savedMessage = if (received.sender.id.isNotBlank()
+            && received.source.type in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)) {
+            BotMessageContext(received.sender.id, received.source.type, received.sender.nickname)
+        } else null
+        return context.copy(botApi = null, target = savedTarget, message = savedMessage)
+    }
+
+    /**
+     * 检查实际操作目标,接收人来自业务参数时须传入sourceId
+     */
+    fun checkTarget(sourceId: String? = null) {
+        val allowed = allowedTargets ?: return
+        val selected = target ?: botApi?.let(AdapterApplication::targetOf)
+        if (selected == null) {
+            if (sourceId != null) throw SecurityException("缺少明确的机器人目标")
+            return
+        }
+        val actual = if (sourceId == null) selected else selected.copy(sourceId = sourceId)
+        if (actual !in allowed) throw SecurityException("机器人目标不在允许范围内")
+    }
+
+    companion object {
+        /**
+         * 兼容现有可信调用入口,消息身份仅取自实际BotApi,不取自代执行参数
+         */
+        private fun identity(callerId: String, botApi: BotApi?): CapabilityIdentity {
+            val received = botApi?.receiveMessage
+            return if (received != null && received.sender.id.isNotBlank() && received.adapter.id.isNotBlank()) {
+                CapabilityIdentity(received.sender.id, CapabilityIdentity.Type.USER, received.adapter.id)
+            } else CapabilityIdentity(callerId, CapabilityIdentity.Type.SERVICE)
+        }
     }
 
 }

@@ -17,7 +17,7 @@ plugins {
 }
 
 group = "com.blr19c.falowp"
-version = "3.0.0-alpha.2"
+version = "3.0.0-alpha.3"
 
 kotlin {
     jvmToolchain(25)
@@ -108,9 +108,9 @@ mavenPublishing {
         url.set("https://github.com/falowp-bot")
 
         scm {
-            url.set("https://github.com/falowp-bot")
-            connection.set("scm:git:https://github.com/falowp-bot.git")
-            developerConnection.set("scm:git:ssh://git@github.com/falowp-bot.git")
+            url.set("https://github.com/falowp-bot/falowp-bot-system")
+            connection.set("scm:git:https://github.com/falowp-bot/falowp-bot-system.git")
+            developerConnection.set("scm:git:ssh://git@github.com/falowp-bot/falowp-bot-system.git")
         }
 
         licenses {

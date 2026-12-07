@@ -12,7 +12,7 @@ enum class CapabilityExecutionState {
      */
     RUNNING,
     /**
-     * 已完成
+     * 处理函数及其结构化子协程已完成,不包含插件后台任务
      */
     SUCCEEDED,
     /**
@@ -24,7 +24,7 @@ enum class CapabilityExecutionState {
      */
     TIMED_OUT,
     /**
-     * 已取消
+     * 本次调用已取消,不包含独立的插件后台任务
      */
     CANCELLED,
 }
@@ -51,4 +51,5 @@ data class CapabilityExecution(
     val error: String? = null,
     val target: BotTarget? = null,
     val userId: String? = null,
+    val identity: CapabilityIdentity = CapabilityIdentity(callerId, CapabilityIdentity.Type.SERVICE),
 )

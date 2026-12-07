@@ -111,6 +111,21 @@ object AdapterApplication : Log {
     }
 
     /**
+     * 从当前消息定位可重新获取的机器人目标,不按账号或优先级猜测适配器
+     */
+    internal fun targetOf(bot: BotApi): BotTarget {
+        val received = bot.receiveMessage
+        val candidates = botInfos().filter {
+            it["botId"] == received.self.id && received.self.id.isNotBlank()
+                    && received.adapter.id in setOf(it["adapterId"], it["messageAdapterId"])
+        }
+        require(candidates.size == 1 && received.source.id.isNotBlank()) {
+            "无法确定定时调用的机器人目标,请显式指定target"
+        }
+        return BotTarget(candidates.single().getValue("adapterId"), received.self.id, received.source.id)
+    }
+
+    /**
      * 可明确选择的机器人账号,适配器仍需自行检查平台在线状态和联系人
      */
     fun botInfos(): List<Map<String, String>> = botApiSupportList().mapNotNull {
