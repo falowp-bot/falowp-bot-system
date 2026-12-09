@@ -16,11 +16,11 @@ import com.blr19c.falowp.bot.system.runtime.MessageReceivedEvent
 import com.blr19c.falowp.bot.system.runtime.SystemEvents
 import com.blr19c.falowp.bot.system.systemConfigListProperty
 import com.blr19c.falowp.bot.system.utils.ScanUtils
+import kotlinx.coroutines.*
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass
 import kotlin.reflect.full.primaryConstructor
 import kotlin.streams.asSequence
-import kotlinx.coroutines.*
 
 /**
  * 插件管理
@@ -28,6 +28,7 @@ import kotlinx.coroutines.*
 object PluginManagement : Log {
 
     private val disabledMessages = ConcurrentHashMap.newKeySet<String>()
+
     @Volatile
     private var messagePlugins = emptyList<MessagePluginRegister>()
     private val queueMessagePlugins = ConcurrentHashMap<String, QueueEntry>()
@@ -85,7 +86,8 @@ object PluginManagement : Log {
      */
     fun messagePluginInfos(): List<MessagePluginInfo> {
         return messagePlugins.map {
-            val enabled = it.plugin.enable && it.pluginId !in disabledMessages && PluginRuntime.enabled(it.originalClass)
+            val enabled =
+                it.plugin.enable && it.pluginId !in disabledMessages && PluginRuntime.enabled(it.originalClass)
             MessagePluginInfo(it).copy(pluginEnable = enabled)
         }
     }

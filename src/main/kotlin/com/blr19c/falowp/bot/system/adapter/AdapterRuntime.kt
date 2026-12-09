@@ -2,11 +2,11 @@ package com.blr19c.falowp.bot.system.adapter
 
 import com.blr19c.falowp.bot.system.runtime.AdapterStateEvent
 import com.blr19c.falowp.bot.system.runtime.SystemEvents
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 支持停止和重启的协议适配器
@@ -138,7 +138,8 @@ object AdapterRuntime {
 
     private class Entry(val adapter: BotAdapterInterface, val register: BotAdapterRegister) {
         val mutex = Mutex()
-        @Volatile var state = AdapterState.STARTING
+        @Volatile
+        var state = AdapterState.STARTING
         var error: String? = null
     }
 }

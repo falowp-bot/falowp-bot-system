@@ -11,13 +11,13 @@ import com.blr19c.falowp.bot.system.scheduling.cron.Trigger
 import com.blr19c.falowp.bot.system.scheduling.cron.TriggerContext
 import com.blr19c.falowp.bot.system.scheduling.tasks.GreetingTask
 import com.blr19c.falowp.bot.system.utils.ReflectionUtils
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.*
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * 协程任务
@@ -135,7 +135,10 @@ class SchedulingRunnable(
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Throwable) {
-            log().error("定时任务调度异常[${plugin.originalClass}], 将尝试调度下一次执行", ReflectionUtils.skipReflectionException(ex))
+            log().error(
+                "定时任务调度异常[${plugin.originalClass}], 将尝试调度下一次执行",
+                ReflectionUtils.skipReflectionException(ex)
+            )
             rescheduleAfterFailure()
         }
     }

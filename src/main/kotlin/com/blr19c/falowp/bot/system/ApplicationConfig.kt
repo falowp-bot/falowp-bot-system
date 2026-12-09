@@ -11,7 +11,6 @@ import com.blr19c.falowp.bot.system.runtime.SystemEvents
 import com.blr19c.falowp.bot.system.utils.ResourceUtils
 import com.blr19c.falowp.bot.system.utils.ScanUtils.configPath
 import com.blr19c.falowp.bot.system.utils.ScanUtils.pluginPath
-import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tools.jackson.databind.JsonNode
@@ -20,6 +19,7 @@ import tools.jackson.databind.node.ObjectNode
 import tools.jackson.dataformat.yaml.YAMLFactory
 import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.module.kotlin.convertValue
+import java.io.InputStream
 
 /**
  * 资源&配置

@@ -2,19 +2,19 @@ package com.blr19c.falowp.bot.system.adapter
 
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.ApiAuth
-import com.blr19c.falowp.bot.system.api.BotMessageContext
 import com.blr19c.falowp.bot.system.api.BotApi
+import com.blr19c.falowp.bot.system.api.BotMessageContext
 import com.blr19c.falowp.bot.system.api.BotTarget
 import com.blr19c.falowp.bot.system.plugin.PluginBotApi
 import com.blr19c.falowp.bot.system.scheduling.api.SchedulingBotApiSupport
 import com.blr19c.falowp.bot.system.systemConfigListProperty
 import com.blr19c.falowp.bot.system.utils.ScanUtils
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.reflect.KClass
 import kotlin.streams.asSequence
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 
 /**
  * 对于不同的api适配
@@ -24,6 +24,7 @@ object AdapterApplication : Log {
 
     @Volatile
     private var loadingStarted = false
+
     @Volatile
     private var expectedAdapterCount = 0
     private val loadAdapter = CopyOnWriteArrayList<BotAdapterInterface>()
@@ -73,7 +74,9 @@ object AdapterApplication : Log {
      * 获取定时任务BotApi支持列表
      */
     fun botApiSupportList(): List<SchedulingBotApiSupport> {
-        return botApiSupportList.filter { (it.adapterId() ?: supportOwners[it])?.let(AdapterRuntime::available) != false }
+        return botApiSupportList.filter {
+            (it.adapterId() ?: supportOwners[it])?.let(AdapterRuntime::available) != false
+        }
     }
 
     /**
@@ -101,7 +104,8 @@ object AdapterApplication : Log {
         message: BotMessageContext? = null, auth: ApiAuth = ApiAuth.ORDINARY_MEMBER
     ): BotApi {
         val supports = botApiSupportList().filter {
-            (it.adapterId() ?: supportOwners[it]) == target.adapterId && it.botId() == target.botId && it.supportReceive(target.sourceId)
+            (it.adapterId()
+                ?: supportOwners[it]) == target.adapterId && it.botId() == target.botId && it.supportReceive(target.sourceId)
         }
         require(supports.isNotEmpty()) { "没有可用机器人支持此目标:$target,请检查账号、在线状态和联系人" }
         require(supports.size == 1) { "多个机器人支持同一目标:$target,请检查适配器重复注册" }
@@ -114,15 +118,15 @@ object AdapterApplication : Log {
      * 从当前消息定位可重新获取的机器人目标,不按账号或优先级猜测适配器
      */
     internal fun targetOf(bot: BotApi): BotTarget {
-        val received = bot.receiveMessage
+        (val source, val self, val adapter) = bot.receiveMessage
         val candidates = botInfos().filter {
-            it["botId"] == received.self.id && received.self.id.isNotBlank()
-                    && received.adapter.id in setOf(it["adapterId"], it["messageAdapterId"])
+            it["botId"] == self.id && self.id.isNotBlank()
+                    && adapter.id in setOf(it["adapterId"], it["messageAdapterId"])
         }
-        require(candidates.size == 1 && received.source.id.isNotBlank()) {
+        require(candidates.size == 1 && source.id.isNotBlank()) {
             "无法确定定时调用的机器人目标,请显式指定target"
         }
-        return BotTarget(candidates.single().getValue("adapterId"), received.self.id, received.source.id)
+        return BotTarget(candidates.single().getValue("adapterId"), self.id, source.id)
     }
 
     /**

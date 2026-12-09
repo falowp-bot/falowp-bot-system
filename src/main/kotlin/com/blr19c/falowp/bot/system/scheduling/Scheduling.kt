@@ -7,12 +7,12 @@ import com.blr19c.falowp.bot.system.plugin.PluginBotApi
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.plugin.task.TaskPluginRegister
 import com.blr19c.falowp.bot.system.scheduling.tasks.GreetingTask
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.reflect.KClass
 
 /**
  * 定时任务
@@ -65,7 +65,11 @@ object Scheduling : Log {
      */
     fun taskInfos(): List<SchedulingTaskInfo> {
         return executorTaskList.map {
-            SchedulingTaskInfo(it.plugin.pluginId, it.plugin.originalClass.qualifiedName.orEmpty(), it.plugin.trigger.toString())
+            SchedulingTaskInfo(
+                it.plugin.pluginId,
+                it.plugin.originalClass.qualifiedName.orEmpty(),
+                it.plugin.trigger.toString()
+            )
         }
     }
 

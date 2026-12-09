@@ -24,15 +24,29 @@ data class BotMessageContext(
         return object : BotApi(message, bot.originalClass) {
             override suspend fun self(): BotSelf = bot.self()
 
-            override suspend fun sendGroup(vararg sendMessageChain: SendMessageChain, sourceId: String, reference: Boolean, forward: Boolean) {
+            override suspend fun sendGroup(
+                vararg sendMessageChain: SendMessageChain,
+                sourceId: String,
+                reference: Boolean,
+                forward: Boolean
+            ) {
                 bot.sendGroup(*sendMessageChain, sourceId = sourceId, reference = reference, forward = forward)
             }
 
-            override suspend fun sendPrivate(vararg sendMessageChain: SendMessageChain, sourceId: String, reference: Boolean, forward: Boolean) {
+            override suspend fun sendPrivate(
+                vararg sendMessageChain: SendMessageChain,
+                sourceId: String,
+                reference: Boolean,
+                forward: Boolean
+            ) {
                 bot.sendPrivate(*sendMessageChain, sourceId = sourceId, reference = reference, forward = forward)
             }
 
-            override suspend fun sendAllGroup(vararg sendMessageChain: SendMessageChain, reference: Boolean, forward: Boolean) {
+            override suspend fun sendAllGroup(
+                vararg sendMessageChain: SendMessageChain,
+                reference: Boolean,
+                forward: Boolean
+            ) {
                 bot.sendAllGroup(*sendMessageChain, reference = reference, forward = forward)
             }
         }
