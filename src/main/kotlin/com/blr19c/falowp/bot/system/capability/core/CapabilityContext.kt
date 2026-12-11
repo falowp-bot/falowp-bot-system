@@ -1,11 +1,7 @@
-package com.blr19c.falowp.bot.system.capability
+package com.blr19c.falowp.bot.system.capability.core
 
 import com.blr19c.falowp.bot.system.adapter.AdapterApplication
-import com.blr19c.falowp.bot.system.api.ApiAuth
-import com.blr19c.falowp.bot.system.api.BotApi
-import com.blr19c.falowp.bot.system.api.BotMessageContext
-import com.blr19c.falowp.bot.system.api.BotTarget
-import com.blr19c.falowp.bot.system.api.SourceTypeEnum
+import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.plugin.withOwner
 import kotlin.reflect.KClass
 
@@ -70,9 +66,11 @@ data class CapabilityContext(
         if (target != null) {
             require(message != null) { "指定调用目标时必须同时指定用户和会话上下文" }
         } else {
-            val received = requireBotApi().receiveMessage
-            require(received.sender.id.isNotBlank() && received.source.id.isNotBlank()
-                    && received.source.type in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)) {
+            (val sender, val source) = requireBotApi().receiveMessage
+            require(
+                sender.id.isNotBlank() && source.id.isNotBlank()
+                        && source.type in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)
+            ) {
                 "调用消息插件必须指定用户和群聊或私聊上下文"
             }
         }
@@ -89,11 +87,12 @@ data class CapabilityContext(
         if (target != null || botApi == null) {
             return context.copy(botApi = null)
         }
-        val received = botApi.receiveMessage
+        (val sender, val source) = botApi.receiveMessage
         val savedTarget = AdapterApplication.targetOf(botApi)
-        val savedMessage = if (received.sender.id.isNotBlank()
-            && received.source.type in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)) {
-            BotMessageContext(received.sender.id, received.source.type, received.sender.nickname)
+        val savedMessage = if (sender.id.isNotBlank()
+            && source.type in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)
+        ) {
+            BotMessageContext(sender.id, source.type, sender.nickname)
         } else null
         return context.copy(botApi = null, target = savedTarget, message = savedMessage)
     }

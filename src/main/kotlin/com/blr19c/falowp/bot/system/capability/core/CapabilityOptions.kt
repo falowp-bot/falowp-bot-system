@@ -1,4 +1,4 @@
-package com.blr19c.falowp.bot.system.capability
+package com.blr19c.falowp.bot.system.capability.core
 
 /**
  * 能力执行选项

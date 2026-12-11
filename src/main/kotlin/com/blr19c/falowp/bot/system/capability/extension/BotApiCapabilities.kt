@@ -1,0 +1,258 @@
+package com.blr19c.falowp.bot.system.capability.extension
+
+import com.blr19c.falowp.bot.system.api.*
+import com.blr19c.falowp.bot.system.capability.SystemCapabilities
+import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
+import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
+import tools.jackson.databind.JsonNode
+import java.net.URI
+
+/**
+ * BotApi操作入口,机器人解析和消息发送复用现有实现
+ */
+internal object BotApiCapabilities {
+    /**
+     * 获取机器人自身信息
+     */
+    @Capability(
+        id = "system.bot.self", name = "机器人自身信息",
+        desc = "获取调用上下文所选机器人的账号、昵称和头像信息",
+        auth = ApiAuth.ADMINISTRATOR, readOnly = true
+    )
+    suspend fun CapabilityContext.self(): SelfInfo {
+        val self = resolveBotApi(SystemCapabilities::class).self()
+        return SelfInfo(self.id, self.nickname, self.avatar.info)
+    }
+
+    /**
+     * 发送群聊消息
+     */
+    @Capability(
+        id = "system.bot.sendGroup", name = "发送群聊消息",
+        desc = "调用BotApi.sendGroup发送消息链,指定target时接收人必须与target一致;返回表示接口已完成,不保证对方已收到",
+        inputSchema = SEND_SCHEMA,
+        auth = ApiAuth.ADMINISTRATOR
+    )
+    @CapabilityParam(name = "messages", desc = "消息链数组,每条消息链是按发送顺序排列的消息元素数组")
+    @CapabilityParam(name = "sourceId", desc = "接收群ID,省略时使用当前目标")
+    @CapabilityParam(name = "reference", desc = "是否引用原消息,需要保留原始消息的BotApi上下文")
+    @CapabilityParam(name = "forward", desc = "是否以转发形式发送,由适配器决定支持情况")
+    suspend fun CapabilityContext.sendGroup(
+        messages: JsonNode, sourceId: String? = null,
+        reference: Boolean = false, forward: Boolean = false
+    ): SendResult {
+        val chains = messageChains(messages)
+        val bot = sendingBot(reference)
+        val recipient = recipient(bot, sourceId, SourceTypeEnum.GROUP)
+        bot.sendGroup(*chains, sourceId = recipient, reference = reference, forward = forward)
+        return SendResult()
+    }
+
+    /**
+     * 发送私聊消息
+     */
+    @Capability(
+        id = "system.bot.sendPrivate", name = "发送私聊消息",
+        desc = "调用BotApi.sendPrivate发送消息链,指定target时接收人必须与target一致;返回表示接口已完成,不保证对方已收到",
+        inputSchema = SEND_SCHEMA,
+        auth = ApiAuth.ADMINISTRATOR
+    )
+    @CapabilityParam(name = "messages", desc = "消息链数组,每条消息链是按发送顺序排列的消息元素数组")
+    @CapabilityParam(name = "sourceId", desc = "接收用户ID,省略时使用当前目标")
+    @CapabilityParam(name = "reference", desc = "是否引用原消息,需要保留原始消息的BotApi上下文")
+    @CapabilityParam(name = "forward", desc = "是否以转发形式发送,由适配器决定支持情况")
+    suspend fun CapabilityContext.sendPrivate(
+        messages: JsonNode, sourceId: String? = null,
+        reference: Boolean = false, forward: Boolean = false
+    ): SendResult {
+        val chains = messageChains(messages)
+        val bot = sendingBot(reference)
+        val recipient = recipient(bot, sourceId, SourceTypeEnum.PRIVATE)
+        bot.sendPrivate(*chains, sourceId = recipient, reference = reference, forward = forward)
+        return SendResult()
+    }
+
+    /**
+     * 回复当前消息
+     */
+    @Capability(
+        id = "system.bot.sendReply", name = "回复当前消息",
+        desc = "调用BotApi.sendReply,根据可信消息上下文选择群聊或私聊,不允许指定其他接收人",
+        inputSchema = REPLY_SCHEMA,
+        auth = ApiAuth.ADMINISTRATOR
+    )
+    @CapabilityParam(name = "messages", desc = "消息链数组,每条消息链是按发送顺序排列的消息元素数组")
+    @CapabilityParam(name = "reference", desc = "是否引用原消息,需要保留原始消息的BotApi上下文")
+    @CapabilityParam(name = "forward", desc = "是否以转发形式发送,由适配器决定支持情况")
+    suspend fun CapabilityContext.sendReply(
+        messages: JsonNode, reference: Boolean = false, forward: Boolean = false
+    ): SendResult {
+        val chains = messageChains(messages)
+        checkReference(reference)
+        val bot = resolveMessageBotApi(SystemCapabilities::class)
+        recipient(bot, null, bot.receiveMessage.source.type)
+        bot.sendReply(*chains, reference = reference, forward = forward)
+        return SendResult()
+    }
+
+    /**
+     * 发送给所有群聊
+     */
+    @Capability(
+        id = "system.bot.sendAllGroup", name = "向所有群聊发送消息",
+        desc = "调用BotApi.sendAllGroup向所选机器人的所有群广播;仅允许没有目标范围限制的调用,实际群列表和支持情况由适配器决定",
+        inputSchema = REPLY_SCHEMA,
+        auth = ApiAuth.ADMINISTRATOR
+    )
+    @CapabilityParam(name = "messages", desc = "消息链数组,每条消息链是按发送顺序排列的消息元素数组")
+    @CapabilityParam(name = "reference", desc = "是否引用原消息,需要保留原始消息的BotApi上下文")
+    @CapabilityParam(name = "forward", desc = "是否以转发形式发送,由适配器决定支持情况")
+    suspend fun CapabilityContext.sendAllGroup(
+        messages: JsonNode, reference: Boolean = false, forward: Boolean = false
+    ): SendResult {
+        if (allowedTargets != null) throw SecurityException("受目标范围限制时不能发送所有群聊")
+        val chains = messageChains(messages)
+        sendingBot(reference).sendAllGroup(*chains, reference = reference, forward = forward)
+        return SendResult()
+    }
+
+    /**
+     * 将消息JSON交给现有构建器,外层数组对应多条消息链,内层保留消息元素顺序
+     */
+    private fun messageChains(messages: JsonNode): Array<SendMessageChain> {
+        require(messages.isArray && !messages.isEmpty) { "消息链不能为空" }
+        return messages.iterator().asSequence().map { elements ->
+            require(elements.isArray && !elements.isEmpty) { "消息链不能为空" }
+            val builder = SendMessage.builder()
+            elements.forEach { element ->
+                val type = element.path("type").asString()
+                val value = element.path("value").asString()
+                val emojiType = element.path("emojiType").asString("")
+                val display = element.path("display").asString("")
+                require(value.isNotBlank()) { "消息内容不能为空" }
+                require(type == "EMOJI" || emojiType.isEmpty() && display.isEmpty()) { "非表情消息不能指定表情属性" }
+                when (type) {
+                    "TEXT" -> builder.text(value)
+                    "AT" -> builder.at(value)
+                    "IMAGE" -> builder.image(value)
+                    "VOICE" -> builder.voice(URI(value))
+                    "VIDEO" -> builder.video(URI(value))
+                    "NUDGE" -> builder.nudge(value)
+                    "EMOJI" -> builder.emoji(value, emojiType, display)
+                    else -> throw IllegalArgumentException("不支持的消息类型:$type")
+                }
+            }
+            builder.build()
+        }.toList().toTypedArray()
+    }
+
+    /**
+     * 解析当前机器人,引用消息不能使用重新构造的会话代替原消息
+     */
+    private suspend fun CapabilityContext.sendingBot(reference: Boolean): BotApi {
+        checkReference(reference)
+        return resolveBotApi(SystemCapabilities::class)
+    }
+
+    private fun CapabilityContext.checkReference(reference: Boolean) {
+        require(!reference || target == null && botApi != null) { "当前调用没有可引用的原消息" }
+    }
+
+    /**
+     * 检查实际接收人,受限调用不能切换同一ID对应的群聊和私聊场景
+     */
+    private fun CapabilityContext.recipient(bot: BotApi, sourceId: String?, sourceType: SourceTypeEnum): String {
+        val recipient = sourceId ?: target?.sourceId ?: bot.receiveMessage.source.id
+        require(recipient.isNotBlank()) { "接收人不能为空" }
+        require(target == null || target.sourceId == recipient) { "接收人与调用目标不一致" }
+        checkTarget(recipient)
+        if (allowedTargets != null) {
+            val expectedType = message?.sourceType ?: bot.receiveMessage.source.type
+            if (sourceType != expectedType) throw SecurityException("不能改变调用目标的会话类型")
+        }
+        return recipient
+    }
+
+    /**
+     * 发送接口完成状态
+     */
+    @CapabilityParam(desc = "发送接口的执行结果")
+    data class SendResult(
+        @CapabilityParam(desc = "发送接口已返回,不代表接收方已收到或阅读")
+        val completed: Boolean = true,
+    )
+
+    /**
+     * 对外提供的机器人信息
+     */
+    @CapabilityParam(desc = "当前机器人的自身信息")
+    data class SelfInfo(
+        @CapabilityParam(desc = "机器人账号ID") val id: String,
+        @CapabilityParam(desc = "机器人昵称") val nickname: String,
+        @CapabilityParam(desc = "头像原始信息,可为URL、Base64或file URI") val avatar: String,
+    )
+
+    /**
+     * 手写消息链说明,不要求消息接口支持多态反序列化
+     * 非空消息链和表情专用属性在构建时校验
+     */
+    private const val MESSAGE_PROPERTIES = """
+        "messages": {
+          "type": "array",
+          "description": "非空消息链数组,每条消息链是按发送顺序排列的非空消息元素数组",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": ["TEXT", "AT", "IMAGE", "VOICE", "VIDEO", "NUDGE", "EMOJI"],
+                  "description": "文本、提及、图片、语音、视频、轻推或表情,具体支持情况由适配器决定"
+                },
+                "value": {
+                  "type": "string",
+                  "description": "非空消息内容:TEXT为文本,AT和NUDGE为用户ID,EMOJI为表情ID,IMAGE为URL、Base64或file URI,VOICE和VIDEO为URI"
+                },
+                "emojiType": {"type": "string", "description": "表情类型,仅EMOJI使用", "default": ""},
+                "display": {"type": "string", "description": "表情展示文本,仅EMOJI使用", "default": ""}
+              },
+              "required": ["type", "value"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "reference": {"type": "boolean", "description": "是否引用原消息,需要原始消息上下文", "default": false},
+        "forward": {"type": "boolean", "description": "是否以转发形式发送,具体支持情况由适配器决定", "default": false}
+    """
+
+    /**
+     * 指定接收人的发送参数
+     */
+    private const val SEND_SCHEMA = """
+        {
+          "type": "object",
+          "properties": {
+    """ + MESSAGE_PROPERTIES + """,
+            "sourceId": {"type": ["string", "null"], "description": "接收群或用户ID,省略或null时使用当前目标"}
+          },
+          "required": ["messages"],
+          "additionalProperties": false
+        }
+    """
+
+    /**
+     * 回复和广播参数,不允许指定接收人
+     */
+    private const val REPLY_SCHEMA = """
+        {
+          "type": "object",
+          "properties": {
+    """ + MESSAGE_PROPERTIES + """
+          },
+          "required": ["messages"],
+          "additionalProperties": false
+        }
+    """
+}

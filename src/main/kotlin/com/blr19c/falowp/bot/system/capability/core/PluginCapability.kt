@@ -1,12 +1,12 @@
 @file:Suppress("UNUSED")
 
-package com.blr19c.falowp.bot.system.capability
+package com.blr19c.falowp.bot.system.capability.core
 
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
-import kotlin.reflect.KClass
 import tools.jackson.databind.JsonNode
+import kotlin.reflect.KClass
 
 /**
  * 能力

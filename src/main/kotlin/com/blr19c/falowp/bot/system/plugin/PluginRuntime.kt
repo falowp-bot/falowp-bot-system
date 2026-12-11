@@ -1,7 +1,7 @@
 package com.blr19c.falowp.bot.system.plugin
 
 import com.blr19c.falowp.bot.system.Log
-import com.blr19c.falowp.bot.system.capability.CapabilityAuthorization
+import com.blr19c.falowp.bot.system.capability.core.CapabilityAuthorization
 import com.blr19c.falowp.bot.system.runtime.PluginStateEvent
 import com.blr19c.falowp.bot.system.runtime.SystemEvents
 import kotlinx.coroutines.*
@@ -37,7 +37,16 @@ enum class PluginState {
 /**
  * 插件运行信息
  */
-data class PluginRuntimeInfo(val id: String, val state: PluginState, val running: Int, val error: String?)
+data class PluginRuntimeInfo(
+    val id: String,
+    val state: PluginState,
+    val running: Int,
+    val error: String?,
+    val name: String = "",
+    val desc: String = "",
+    val tag: String = "",
+    val hidden: Boolean = false,
+)
 
 /**
  * 插件运行管理
@@ -213,7 +222,17 @@ object PluginRuntime : Log {
 
     private fun snapshot(type: KClass<*>, entry: Entry): PluginRuntimeInfo = synchronized(entry) {
         val jobs = entry.jobs + entry.scopeJob.children.toList()
-        PluginRuntimeInfo(type.java.name, entry.state, jobs.size, entry.error)
+        val plugin = type.java.getAnnotation(Plugin::class.java)
+        PluginRuntimeInfo(
+            type.java.name,
+            entry.state,
+            jobs.size,
+            entry.error,
+            plugin?.name ?: type.simpleName.orEmpty(),
+            plugin?.desc.orEmpty(),
+            plugin?.tag.orEmpty(),
+            plugin?.hidden ?: false
+        )
     }
 
     private fun change(type: KClass<*>, entry: Entry, state: PluginState, error: String? = null) {

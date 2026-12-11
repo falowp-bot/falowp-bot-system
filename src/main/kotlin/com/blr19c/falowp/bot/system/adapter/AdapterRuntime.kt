@@ -138,6 +138,7 @@ object AdapterRuntime {
 
     private class Entry(val adapter: BotAdapterInterface, val register: BotAdapterRegister) {
         val mutex = Mutex()
+
         @Volatile
         var state = AdapterState.STARTING
         var error: String? = null

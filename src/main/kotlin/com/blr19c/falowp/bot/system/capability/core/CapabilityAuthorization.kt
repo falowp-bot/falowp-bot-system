@@ -1,14 +1,14 @@
-package com.blr19c.falowp.bot.system.capability
+package com.blr19c.falowp.bot.system.capability.core
 
 import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
-import java.util.Collections
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.asContextElement
+import tools.jackson.databind.JsonNode
+import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.reflect.KClass
-import tools.jackson.databind.JsonNode
 
 /**
  * 公共能力授权,注册和身份建立仅供可信插件代码使用

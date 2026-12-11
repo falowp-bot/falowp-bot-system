@@ -1,13 +1,11 @@
 @file:Suppress("UNUSED")
 
-package com.blr19c.falowp.bot.system.capability
+package com.blr19c.falowp.bot.system.capability.core
 
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -15,6 +13,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Semaphore
 import tools.jackson.databind.JsonNode
+import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -24,9 +24,10 @@ internal object CapabilityRuntime : Log {
     private val executions = LinkedHashMap<String, CapabilityExecution>()
     private val jobs = ConcurrentHashMap<String, Job>()
     private val permits = Semaphore(64)
-    private val executor = CoroutineScope(Dispatchers.Default + SupervisorJob() + CoroutineExceptionHandler { _, exception ->
-        log().error("能力异步执行异常", exception)
-    })
+    private val executor =
+        CoroutineScope(Dispatchers.Default + SupervisorJob() + CoroutineExceptionHandler { _, exception ->
+            log().error("能力异步执行异常", exception)
+        })
     private val changes = MutableSharedFlow<CapabilityExecution>(
         extraBufferCapacity = 256,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
@@ -87,12 +88,14 @@ internal object CapabilityRuntime : Log {
                 executions[execution.id]?.state == CapabilityExecutionState.RUNNING
             }
             if (unfinished) {
-                update(execution.copy(
-                    state = if (cause != null && cause !is CancellationException) CapabilityExecutionState.FAILED
-                    else CapabilityExecutionState.CANCELLED,
-                    completedAt = System.currentTimeMillis(),
-                    error = cause?.takeUnless { it is CancellationException }?.let { it.message ?: it.javaClass.simpleName }
-                ))
+                update(
+                    execution.copy(
+                        state = if (cause != null && cause !is CancellationException) CapabilityExecutionState.FAILED
+                        else CapabilityExecutionState.CANCELLED,
+                        completedAt = System.currentTimeMillis(),
+                        error = cause?.takeUnless { it is CancellationException }
+                            ?.let { it.message ?: it.javaClass.simpleName }
+                    ))
             }
         }
         update(execution)
@@ -166,28 +169,36 @@ internal object CapabilityRuntime : Log {
             } ?: throw CapabilityTimeoutException()
             CapabilitySchema.validate(register.info.outputSchema, result, "返回结果")
             currentCoroutineContext().ensureActive()
-            update(execution.copy(
-                state = CapabilityExecutionState.SUCCEEDED,
-                completedAt = System.currentTimeMillis(), result = result
-            ))
+            update(
+                execution.copy(
+                    state = CapabilityExecutionState.SUCCEEDED,
+                    completedAt = System.currentTimeMillis(), result = result
+                )
+            )
             return result
         } catch (ex: CapabilityTimeoutException) {
-            update(execution.copy(
-                state = CapabilityExecutionState.TIMED_OUT,
-                completedAt = System.currentTimeMillis(), error = "能力执行超时"
-            ))
+            update(
+                execution.copy(
+                    state = CapabilityExecutionState.TIMED_OUT,
+                    completedAt = System.currentTimeMillis(), error = "能力执行超时"
+                )
+            )
             throw ex
         } catch (ex: CancellationException) {
-            update(execution.copy(
-                state = CapabilityExecutionState.CANCELLED,
-                completedAt = System.currentTimeMillis()
-            ))
+            update(
+                execution.copy(
+                    state = CapabilityExecutionState.CANCELLED,
+                    completedAt = System.currentTimeMillis()
+                )
+            )
             throw ex
         } catch (ex: Throwable) {
-            update(execution.copy(
-                state = CapabilityExecutionState.FAILED,
-                completedAt = System.currentTimeMillis(), error = ex.message ?: ex.javaClass.simpleName
-            ))
+            update(
+                execution.copy(
+                    state = CapabilityExecutionState.FAILED,
+                    completedAt = System.currentTimeMillis(), error = ex.message ?: ex.javaClass.simpleName
+                )
+            )
             throw ex
         } finally {
             jobs.remove(execution.id)

@@ -1,4 +1,4 @@
-package com.blr19c.falowp.bot.system.capability
+package com.blr19c.falowp.bot.system.capability.core
 
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import tools.jackson.databind.JsonNode
@@ -22,4 +22,12 @@ data class CapabilityInfo(
     val outputSchema: JsonNode,
     val auth: ApiAuth,
     val readOnly: Boolean,
+    /**
+     * 所属插件运行ID
+     */
+    val pluginId: String? = null,
+    /**
+     * 自动生成能力对应的消息入口ID,非消息能力为null
+     */
+    val messagePluginId: String? = null,
 )

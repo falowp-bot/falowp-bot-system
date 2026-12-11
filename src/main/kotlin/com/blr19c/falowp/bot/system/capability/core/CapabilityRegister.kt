@@ -1,19 +1,24 @@
-package com.blr19c.falowp.bot.system.capability
+package com.blr19c.falowp.bot.system.capability.core
 
 import com.blr19c.falowp.bot.system.plugin.PluginRegister
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
-import kotlin.reflect.KClass
 import tools.jackson.databind.JsonNode
+import kotlin.reflect.KClass
 
 /**
  * 能力注册器
  * block及其结构化子协程属于本次调用,BotApi启动的后台任务属于插件生命周期
  */
 class CapabilityRegister(
-    val info: CapabilityInfo,
+    info: CapabilityInfo,
     val block: suspend CapabilityContext.(JsonNode) -> JsonNode,
     override val originalClass: KClass<*> = PluginRuntime.currentOwner() ?: block::class,
+    /**
+     * 当前上下文是否适合展示和发起调用,执行阶段仍由能力实现检查实际条件
+     */
+    val available: (CapabilityContext) -> Boolean = { true },
 ) : PluginRegister() {
+    val info: CapabilityInfo = info.copy(pluginId = originalClass.java.name)
     override val pluginId: String = info.id
 
     init {

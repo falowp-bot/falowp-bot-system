@@ -3,6 +3,8 @@ package com.blr19c.falowp.bot.system.plugin
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
+import com.blr19c.falowp.bot.system.capability.core.CapabilityAnnotations
+import com.blr19c.falowp.bot.system.capability.extension.MessagePluginCapabilities
 import com.blr19c.falowp.bot.system.expand.ChannelQueue
 import com.blr19c.falowp.bot.system.listener.hooks.MessagePluginExecutionHook
 import com.blr19c.falowp.bot.system.listener.hooks.ReceiveMessageHook
@@ -40,6 +42,7 @@ object PluginManagement : Log {
     @Synchronized
     fun registerMessage(pluginRegister: MessagePluginRegister) {
         PluginRuntime.register(pluginRegister.originalClass)
+        MessagePluginCapabilities.register(pluginRegister)
         messagePlugins = (messagePlugins + pluginRegister).distinct().sortedBy { it.order }
     }
 
@@ -48,6 +51,7 @@ object PluginManagement : Log {
      */
     @Synchronized
     fun unregisterMessage(pluginRegister: MessagePluginRegister) {
+        MessagePluginCapabilities.unregister(pluginRegister)
         messagePlugins = messagePlugins.filter { it != pluginRegister }
         disabledMessages.remove(pluginRegister.pluginId)
     }
@@ -59,6 +63,7 @@ object PluginManagement : Log {
     fun registerMessage(pluginRegister: QueueMessagePluginRegister) {
         PluginRuntime.register(pluginRegister.originalClass)
         require(!queueMessagePlugins.containsKey(pluginRegister.pluginId)) { "队列消息插件已注册:${pluginRegister.pluginId}" }
+        MessagePluginCapabilities.register(pluginRegister.messagePluginRegister)
         val channel = ChannelQueue<BotApiJob>(capacity = pluginRegister.queueCapacity)
         queueMessagePlugins[pluginRegister.pluginId] = QueueEntry(pluginRegister, channel)
         executor.launch {
@@ -76,6 +81,7 @@ object PluginManagement : Log {
      */
     @Synchronized
     fun unregisterMessage(pluginRegister: QueueMessagePluginRegister) {
+        MessagePluginCapabilities.unregister(pluginRegister.messagePluginRegister)
         messagePlugins = messagePlugins.filter { it != pluginRegister.messagePluginRegister }
         disabledMessages.remove(pluginRegister.pluginId)
         queueMessagePlugins.remove(pluginRegister.pluginId)?.channel?.close()
@@ -277,6 +283,7 @@ object PluginManagement : Log {
             val instance = plugin.kotlin.objectInstance
                 ?: throw IllegalStateException("插件工具类必须声明为object:${plugin.name}")
             PluginRuntime.attach(instance)
+            CapabilityAnnotations.register(instance)
         }
     }
 
@@ -288,6 +295,7 @@ object PluginManagement : Log {
         if (!annotation.enable) return null
         val instance = PluginRuntime.withOwner(plugin.kotlin) { plugin.constructors.first().newInstance() }
         PluginRuntime.attach(instance)
+        CapabilityAnnotations.register(instance)
         return PluginInfo(instance, annotation)
     }
 

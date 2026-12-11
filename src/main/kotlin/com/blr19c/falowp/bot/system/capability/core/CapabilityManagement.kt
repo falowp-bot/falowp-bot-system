@@ -1,11 +1,11 @@
 @file:Suppress("UNUSED")
 
-package com.blr19c.falowp.bot.system.capability
+package com.blr19c.falowp.bot.system.capability.core
 
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.SharedFlow
 import tools.jackson.databind.JsonNode
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 能力注册和调用入口
@@ -36,7 +36,7 @@ object CapabilityManagement {
     fun infos(context: CapabilityContext): List<CapabilityInfo> {
         val caller = CapabilityAuthorization.prepare(context)
         return capabilities.values
-            .filter { PluginRuntime.enabled(it.originalClass) }
+            .filter { PluginRuntime.enabled(it.originalClass) && it.available(caller) }
             .map { it.info }
             .filter { CapabilityAuthorization.visible(caller, it) }
             .sortedBy { it.id }
@@ -105,7 +105,11 @@ object CapabilityManagement {
     private fun obtain(id: String, context: CapabilityContext): CapabilityRegister {
         val register = capabilities[id] ?: throw IllegalArgumentException("未找到能力:$id")
         check(PluginRuntime.enabled(register.originalClass)) { "插件未启用:${register.originalClass}" }
-        if (!CapabilityAuthorization.visible(context, register.info)) throw SecurityException("没有调用能力的权限:$id")
+        if (!register.available(context) || !CapabilityAuthorization.visible(
+                context,
+                register.info
+            )
+        ) throw SecurityException("没有调用能力的权限:$id")
         return register
     }
 

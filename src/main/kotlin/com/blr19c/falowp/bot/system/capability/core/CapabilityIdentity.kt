@@ -1,4 +1,4 @@
-package com.blr19c.falowp.bot.system.capability
+package com.blr19c.falowp.bot.system.capability.core
 
 /**
  * 能力调用身份,由可信入口建立,与消息中的用户和机器人目标分开
@@ -18,6 +18,7 @@ data class CapabilityIdentity(val id: String, val type: Type, val domain: String
          * 由可信消息或认证入口确认的用户
          */
         USER,
+
         /**
          * 由系统配置授权的服务
          */

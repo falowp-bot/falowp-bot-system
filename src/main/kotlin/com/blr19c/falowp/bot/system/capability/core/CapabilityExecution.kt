@@ -1,4 +1,4 @@
-package com.blr19c.falowp.bot.system.capability
+package com.blr19c.falowp.bot.system.capability.core
 
 import com.blr19c.falowp.bot.system.api.BotTarget
 import tools.jackson.databind.JsonNode
@@ -11,18 +11,22 @@ enum class CapabilityExecutionState {
      * 执行中
      */
     RUNNING,
+
     /**
      * 处理函数及其结构化子协程已完成,不包含插件后台任务
      */
     SUCCEEDED,
+
     /**
      * 执行失败
      */
     FAILED,
+
     /**
      * 执行超时
      */
     TIMED_OUT,
+
     /**
      * 本次调用已取消,不包含独立的插件后台任务
      */
