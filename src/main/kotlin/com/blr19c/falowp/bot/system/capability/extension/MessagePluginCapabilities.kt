@@ -73,9 +73,6 @@ internal object MessagePluginCapabilities {
         val register = CapabilityRegister(info, { input ->
             val args = input.path("args").iterator().asSequence().map { it.asString() }.toList()
             val bot = resolveMessageBotApi(plugin.originalClass)
-            if (identity.type == CapabilityIdentity.Type.USER && identity.id != bot.receiveMessage.sender.id) {
-                throw SecurityException("消息发送人与调用身份不一致")
-            }
             bot.withAuth(auth).invokeMessagePlugin(plugin.pluginId, args.toTypedArray())
             Json.readJsonNode("""{"completed":true,"replyByPlugin":true}""")
         }, plugin.originalClass, { context -> available(plugin, context) })

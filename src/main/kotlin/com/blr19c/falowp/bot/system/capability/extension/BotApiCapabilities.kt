@@ -18,7 +18,7 @@ internal object BotApiCapabilities {
     @Capability(
         id = "system.bot.self", name = "机器人自身信息",
         desc = "获取调用上下文所选机器人的账号、昵称和头像信息",
-        auth = ApiAuth.ADMINISTRATOR, readOnly = true
+        auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
     )
     suspend fun CapabilityContext.self(): SelfInfo {
         val self = resolveBotApi(SystemCapabilities::class).self()
@@ -78,9 +78,9 @@ internal object BotApiCapabilities {
      */
     @Capability(
         id = "system.bot.sendReply", name = "回复当前消息",
-        desc = "调用BotApi.sendReply,根据可信消息上下文选择群聊或私聊,不允许指定其他接收人",
+        desc = "回复可信消息上下文所在的群聊或私聊,支持消息链,不允许指定其他接收人;普通成员可用,仍受能力范围和扩展授权限制;非管理员媒体仅支持HTTP、HTTPS地址及图片Base64",
         inputSchema = REPLY_SCHEMA,
-        auth = ApiAuth.ADMINISTRATOR
+        auth = ApiAuth.ORDINARY_MEMBER
     )
     @CapabilityParam(name = "messages", desc = "消息链数组,每条消息链是按发送顺序排列的消息元素数组")
     @CapabilityParam(name = "reference", desc = "是否引用原消息,需要保留原始消息的BotApi上下文")
@@ -120,7 +120,7 @@ internal object BotApiCapabilities {
     /**
      * 将消息JSON交给现有构建器,外层数组对应多条消息链,内层保留消息元素顺序
      */
-    private fun messageChains(messages: JsonNode): Array<SendMessageChain> {
+    private fun CapabilityContext.messageChains(messages: JsonNode): Array<SendMessageChain> {
         require(messages.isArray && !messages.isEmpty) { "消息链不能为空" }
         return messages.iterator().asSequence().map { elements ->
             require(elements.isArray && !elements.isEmpty) { "消息链不能为空" }
@@ -132,6 +132,7 @@ internal object BotApiCapabilities {
                 val display = element.path("display").asString("")
                 require(value.isNotBlank()) { "消息内容不能为空" }
                 require(type == "EMOJI" || emojiType.isEmpty() && display.isEmpty()) { "非表情消息不能指定表情属性" }
+                if (type in setOf("IMAGE", "VOICE", "VIDEO")) checkMedia(type, value)
                 when (type) {
                     "TEXT" -> builder.text(value)
                     "AT" -> builder.at(value)
@@ -145,6 +146,18 @@ internal object BotApiCapabilities {
             }
             builder.build()
         }.toList().toTypedArray()
+    }
+
+    /**
+     * 普通消息回复不授予读取服务器文件的权限,本地媒体由管理员或可信插件处理
+     */
+    private fun CapabilityContext.checkMedia(type: String, value: String) {
+        if (auth == ApiAuth.ADMINISTRATOR) return
+        if (type == "IMAGE" && value.length % 4 == 0 && value.matches(Regex("[A-Za-z0-9+/]+={0,2}"))) return
+        val uri = runCatching { URI(value) }.getOrNull()
+        require(uri?.scheme?.lowercase() in setOf("http", "https") && !uri?.host.isNullOrBlank()) {
+            "普通成员的媒体回复仅支持HTTP、HTTPS地址及图片Base64"
+        }
     }
 
     /**

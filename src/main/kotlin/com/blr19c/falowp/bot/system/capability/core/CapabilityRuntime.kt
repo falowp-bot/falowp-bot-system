@@ -3,6 +3,7 @@
 package com.blr19c.falowp.bot.system.capability.core
 
 import com.blr19c.falowp.bot.system.Log
+import com.blr19c.falowp.bot.system.adapter.AdapterApplication
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
@@ -145,7 +146,9 @@ internal object CapabilityRuntime : Log {
         val execution = CapabilityExecution(
             UUID.randomUUID().toString(), id, context.callerId,
             CapabilityExecutionState.RUNNING, System.currentTimeMillis(),
-            target = context.target, userId = context.message?.userId ?: context.botApi?.receiveMessage?.sender?.id,
+            target = context.target
+                ?: context.botApi?.let { runCatching { AdapterApplication.targetOf(it) }.getOrNull() },
+            userId = context.message?.userId ?: context.botApi?.receiveMessage?.sender?.id,
             identity = context.identity
         )
         return execution

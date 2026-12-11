@@ -60,21 +60,20 @@ data class CapabilityContext(
     }
 
     /**
-     * 获取直接调用消息插件的机器人,校验与实际使用同一份消息上下文
+     * 获取消息能力使用的机器人,回复和插件调用共用身份与会话校验
      */
     suspend fun resolveMessageBotApi(originalClass: KClass<*>): BotApi {
-        if (target != null) {
-            require(message != null) { "指定调用目标时必须同时指定用户和会话上下文" }
-        } else {
-            (val sender, val source) = requireBotApi().receiveMessage
-            require(
-                sender.id.isNotBlank() && source.id.isNotBlank()
-                        && source.type in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)
-            ) {
-                "调用消息插件必须指定用户和群聊或私聊上下文"
-            }
+        require(target == null || message != null) { "指定调用目标时必须同时指定用户和会话上下文" }
+        val bot = resolveBotApi(originalClass)
+        (val sender, val source) = bot.receiveMessage
+        require(sender.id.isNotBlank() && source.id.isNotBlank() &&
+                source.type in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)) {
+            "消息能力必须指定用户和群聊或私聊上下文"
         }
-        return resolveBotApi(originalClass)
+        if (identity.type == CapabilityIdentity.Type.USER && identity.id != sender.id) {
+            throw SecurityException("消息发送人与调用身份不一致")
+        }
+        return bot
     }
 
     /**
