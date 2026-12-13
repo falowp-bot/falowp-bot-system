@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.system.capability.extension
 import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.capability.SystemCapabilities
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
 import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
 import tools.jackson.databind.JsonNode
@@ -11,6 +12,7 @@ import java.net.URI
 /**
  * BotApi操作入口,机器人解析和消息发送复用现有实现
  */
+@CapabilityCategory("机器人")
 internal object BotApiCapabilities {
     /**
      * 获取机器人自身信息

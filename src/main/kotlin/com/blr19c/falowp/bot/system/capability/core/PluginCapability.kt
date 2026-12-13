@@ -19,6 +19,7 @@ import kotlin.reflect.KClass
  * @param auth 所需权限
  * @param readOnly 是否只读
  * @param originalClass 所属插件,默认使用初始化中的插件类
+ * @param category 展示分类
  * @param block 执行内容(负责业务参数校验)
  */
 @Suppress("SameParameterValue")
@@ -31,9 +32,10 @@ inline fun <reified I : Any, reified O : Any> capability(
     auth: ApiAuth = ApiAuth.ORDINARY_MEMBER,
     readOnly: Boolean = false,
     originalClass: KClass<*>? = PluginRuntime.currentOwner(),
+    category: String = "",
     crossinline block: suspend CapabilityContext.(I) -> O,
 ): CapabilityRegister {
-    val info = CapabilityInfo(id, name, desc, inputSchema, outputSchema, auth, readOnly)
+    val info = CapabilityInfo(id, name, desc, inputSchema, outputSchema, auth, readOnly, category = category)
     val execute: suspend CapabilityContext.(JsonNode) -> JsonNode = { input ->
         Json.readJsonNode(Json.toJsonString(block(Json.readObj<I>(input))))
     }

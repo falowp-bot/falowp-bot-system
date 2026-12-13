@@ -68,7 +68,8 @@ internal object MessagePluginCapabilities {
             outputSchema = outputSchema,
             auth = plugin.match.auth ?: ApiAuth.ORDINARY_MEMBER,
             readOnly = false,
-            messagePluginId = plugin.pluginId
+            messagePluginId = plugin.pluginId,
+            category = plugin.plugin.tag.takeUnless { it.isBlank() || it == "其他" } ?: "消息插件"
         )
         val register = CapabilityRegister(info, { input ->
             val args = input.path("args").iterator().asSequence().map { it.asString() }.toList()

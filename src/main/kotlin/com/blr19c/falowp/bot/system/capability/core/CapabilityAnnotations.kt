@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.system.capability.core
 
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
+import com.blr19c.falowp.bot.system.capability.annotation.categoryOf
 import com.blr19c.falowp.bot.system.json.Json
 import tools.jackson.databind.JsonNode
 import java.lang.reflect.InvocationTargetException
@@ -66,7 +67,7 @@ internal object CapabilityAnnotations {
             else Json.readJsonNode(annotation.inputSchema),
             if (annotation.outputSchema.isBlank()) CapabilityTypeSchema.output(function.returnType)
             else Json.readJsonNode(annotation.outputSchema),
-            annotation.auth, annotation.readOnly
+            annotation.auth, annotation.readOnly, category = annotation.categoryOf(instance.javaClass)
         )
         return CapabilityRegister(info, { value ->
             val arguments = mutableMapOf<KParameter, Any?>()

@@ -18,4 +18,8 @@ annotation class Capability(
     val outputSchema: String = "",
     val auth: ApiAuth = ApiAuth.ORDINARY_MEMBER,
     val readOnly: Boolean = false,
+    /**
+     * 展示分类,未指定时使用所属类或文件的默认分类
+     */
+    val category: String = "",
 )

@@ -30,4 +30,8 @@ data class CapabilityInfo(
      * 自动生成能力对应的消息入口ID,非消息能力为null
      */
     val messagePluginId: String? = null,
+    /**
+     * 展示分类,不参与能力标识、权限和生命周期判断
+     */
+    val category: String = "",
 )

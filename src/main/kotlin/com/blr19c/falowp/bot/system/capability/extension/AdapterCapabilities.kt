@@ -52,7 +52,7 @@ internal object AdapterCapabilities {
      * 机器人账号列表
      */
     @Capability(
-        id = "system.bot.list", name = "机器人账号列表",
+        id = "system.bot.list", name = "机器人账号列表", category = "机器人",
         desc = "列出可明确选择的适配器和机器人账号,不保证平台在线或目标联系人可用",
         outputSchema = """
             {

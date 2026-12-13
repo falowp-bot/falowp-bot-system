@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.system.capability.core
 
+import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.system.plugin.PluginRegister
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import tools.jackson.databind.JsonNode
@@ -18,7 +19,12 @@ class CapabilityRegister(
      */
     val available: (CapabilityContext) -> Boolean = { true },
 ) : PluginRegister() {
-    val info: CapabilityInfo = info.copy(pluginId = originalClass.java.name)
+    val info: CapabilityInfo = info.copy(
+        pluginId = originalClass.java.name,
+        category = info.category.trim().ifEmpty {
+            originalClass.java.getAnnotation(CapabilityCategory::class.java)?.value.orEmpty().trim().ifEmpty { "其他扩展" }
+        }
+    )
     override val pluginId: String = info.id
 
     init {
