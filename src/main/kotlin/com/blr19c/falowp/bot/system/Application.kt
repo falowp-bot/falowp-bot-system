@@ -6,7 +6,6 @@ import com.blr19c.falowp.bot.system.plugin.PluginManagement
 import com.blr19c.falowp.bot.system.scheduling.Scheduling
 import com.blr19c.falowp.bot.system.web.WebClient
 import com.blr19c.falowp.bot.system.web.WebServer
-import com.blr19c.falowp.bot.system.web.Webdriver
 import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
 
@@ -17,7 +16,6 @@ import org.slf4j.LoggerFactory
 fun start() = runBlocking {
     try {
         Resources.configure()
-        Webdriver.configure()
         WebClient.configure()
         SystemCapabilities.configure()
         PluginManagement.configure()

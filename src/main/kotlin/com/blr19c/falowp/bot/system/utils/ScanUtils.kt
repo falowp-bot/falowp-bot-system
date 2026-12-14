@@ -67,8 +67,12 @@ object ScanUtils {
     /**
      * 获取当前插件资源路径
      */
-    fun pluginPath(): String {
-        val callerClass = getCallerClass()
+    fun pluginPath(): String = pluginPath(getCallerClass())
+
+    /**
+     * 根据指定插件类获取资源路径，供帮助渲染等跨插件调用使用
+     */
+    internal fun pluginPath(callerClass: KClass<*>): String {
         val qualifiedPath = callerClass.qualifiedName?.let {
             val noClassNamePath = it.substringBeforeLast(".")
             noClassNamePath.substringAfterLast("plugins")

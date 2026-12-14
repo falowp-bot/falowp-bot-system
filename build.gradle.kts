@@ -5,7 +5,6 @@ val logbackVersion: String = project.property("logbackVersion").toString()
 val jacksonVersion: String = project.property("jacksonVersion").toString()
 val jsoupVersion: String = project.property("jsoupVersion").toString()
 val guavaVersion: String = project.property("guavaVersion").toString()
-val playwrightVersion: String = project.property("playwrightVersion").toString()
 val jetbrainsAnnotationsVersion: String = project.property("jetbrainsAnnotationsVersion").toString()
 val kotlinVersion: String = "2.5.0"
 
@@ -17,7 +16,7 @@ plugins {
 }
 
 group = "com.blr19c.falowp"
-version = "3.0.0-alpha.4.2"
+version = "3.0.0-alpha.5"
 
 kotlin {
     jvmToolchain(25)
@@ -62,8 +61,6 @@ dependencies {
     api("com.google.guava:guava:$guavaVersion")
     //html处理
     api("org.jsoup:jsoup:$jsoupVersion")
-    //浏览器
-    api("com.microsoft.playwright:playwright:$playwrightVersion")
 }
 
 configurations.all {

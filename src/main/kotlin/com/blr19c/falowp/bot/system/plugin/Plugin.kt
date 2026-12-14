@@ -17,7 +17,8 @@ annotation class Plugin(
      */
     val name: String,
     /**
-     * 插件描述(支持html)
+     * 插件简介，支持 HTML。需要结构化详情时可实现 [com.blr19c.falowp.bot.system.plugin.help.HelpProvider]
+     * 图片相对路径以插件包对应的资源目录为准
      */
     val desc: String = "",
     /**

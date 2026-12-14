@@ -85,6 +85,21 @@ object PluginRuntime : Log {
     }
 
     /**
+     * 从已加载的插件中查找启用的接口实现，避免单独维护实例及启停状态
+     */
+    internal fun <T : Any> enabledInstances(type: KClass<T>): List<T> {
+        return entries.entries.asSequence()
+            .filter { type.java.isAssignableFrom(it.key.java) }
+            .sortedBy { it.key.java.name }
+            .mapNotNull { [_, entry] ->
+                synchronized(entry) {
+                    if (entry.state == PluginState.ENABLED) type.java.cast(entry.instance) else null
+                }
+            }
+            .toList()
+    }
+
+    /**
      * 记录已加载的插件
      */
     fun register(originalClass: KClass<*>) {
@@ -152,6 +167,22 @@ object PluginRuntime : Log {
     }
 
     /**
+     * 可选插件在调用前或执行中被停用时返回空，保留上层任务的取消和插件自身的异常
+     */
+    internal suspend fun <T> executeIfEnabled(originalClass: KClass<*>, block: suspend () -> T): T? {
+        return try {
+            execute(originalClass, block)
+        } catch (ex: PluginUnavailableException) {
+            if (ex.originalClass != originalClass) throw ex
+            null
+        } catch (ex: PluginDisabledException) {
+            currentCoroutineContext().ensureActive()
+            if (ex.originalClass != originalClass) throw ex
+            null
+        }
+    }
+
+    /**
      * 按运行标识停用插件
      */
     suspend fun disable(id: String, timeoutMillis: Long = 30000) {
@@ -185,7 +216,7 @@ object PluginRuntime : Log {
                     val scopeJob = synchronized(entry) { entry.scopeJob }
                     val jobs = synchronized(entry) { entry.jobs.toList() }
                     scopeJob.cancel(CancellationException("插件已停用"))
-                    jobs.forEach { it.cancel(CancellationException("插件已停用")) }
+                    jobs.forEach { it.cancel(PluginDisabledException(originalClass)) }
                     jobs.joinAll()
                     scopeJob.join()
                     (entry.instance as? PluginLifecycle)?.onDisable()
@@ -242,6 +273,9 @@ object PluginRuntime : Log {
         }
         SystemEvents.publish(PluginStateEvent(snapshot(type, entry)))
     }
+
+    private class PluginDisabledException(val originalClass: KClass<*>) :
+        CancellationException("插件已停用:${originalClass.java.name}")
 
     private class Entry {
         val mutex = Mutex()

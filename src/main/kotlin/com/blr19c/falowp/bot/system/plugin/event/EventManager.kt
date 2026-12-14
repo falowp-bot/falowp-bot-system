@@ -52,19 +52,23 @@ object EventManager : Log {
     }
 
     /**
-     * 处理事件
+     * 异步分发事件，监听器独立执行，单个监听器失败不影响事件发布和其他监听器
      */
     fun <T : Plugin.Listener.Event> publishEvent(botApi: BotApi, event: T) {
         SystemEvents.publish(PluginPublishedEvent(event, botApi))
-        eventPlugins[event::class]?.filter { PluginRuntime.enabled(it.originalClass) }?.forEach {
-            val job = executor.launch(start = CoroutineStart.LAZY) {
-                PluginRuntime.execute(it.originalClass) {
-                    withPluginHook(botApi, EventPluginExecutionHook(event, it)) {
-                        it.publish(botApi, event)
+        val listeners = eventPlugins[event::class].orEmpty().filter { PluginRuntime.enabled(it.originalClass) }
+        for (listener in listeners) {
+            val handler = CoroutineExceptionHandler { _, exception ->
+                log().error("插件:${listener.originalClass.java.name}处理事件:${event.javaClass.name}失败", exception)
+            }
+            val job = executor.launch(handler, start = CoroutineStart.LAZY) {
+                PluginRuntime.execute(listener.originalClass) {
+                    withPluginHook(botApi, EventPluginExecutionHook(event, listener)) {
+                        listener.publish(botApi, event)
                     }
                 }
             }
-            PluginRuntime.track(it.originalClass, job)
+            PluginRuntime.track(listener.originalClass, job)
             job.start()
         }
     }
