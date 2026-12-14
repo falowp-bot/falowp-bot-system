@@ -5,16 +5,13 @@ import java.time.DayOfWeek
 import java.time.temporal.*
 
 /**
- * Extension of [CronField] for Quartz-specific day-of-month/day-of-week syntax.
+ * Quartz 的月内日期和星期字段，当前月已无匹配日期时从下个月开始查找
  */
 internal class QuartzCronField private constructor(
     type: Type,
-    private val rollForwardType: Type,
     private val adjuster: TemporalAdjuster,
     private val value: String,
 ) : CronField(type) {
-
-    private constructor(type: Type, adjuster: TemporalAdjuster, value: String) : this(type, type, adjuster, value)
 
     /**
      * 获取Quartz字段匹配的当前或下一个时间
@@ -23,8 +20,7 @@ internal class QuartzCronField private constructor(
         var seed = temporal
         var result = adjust(seed) ?: return null
         if (isBefore(result, seed)) {
-            // Adjuster landed before the seed date, move to next higher-order unit and retry.
-            seed = rollForwardType.rollForward(seed)
+            seed = Type.DAY_OF_MONTH.rollForward(seed)
             result = adjust(seed) ?: return null
             result = type().reset(result)
         }
@@ -100,7 +96,7 @@ internal class QuartzCronField private constructor(
                     throw IllegalArgumentException("No day-of-week before 'L' in '$value'")
                 }
                 val dayOfWeek = parseDayOfWeek(value.substring(0, lIndex))
-                return QuartzCronField(Type.DAY_OF_WEEK, Type.DAY_OF_MONTH, lastInMonth(dayOfWeek), value)
+                return QuartzCronField(Type.DAY_OF_WEEK, lastInMonth(dayOfWeek), value)
             }
 
             val hashIndex = value.lastIndexOf('#')
@@ -113,7 +109,7 @@ internal class QuartzCronField private constructor(
             val dayOfWeek = parseDayOfWeek(value.substring(0, hashIndex))
             val ordinal = value.substring(hashIndex + 1).toInt()
             require(ordinal > 0) { "Ordinal '$ordinal' in '$value' must be positive number" }
-            return QuartzCronField(Type.DAY_OF_WEEK, Type.DAY_OF_MONTH, dayOfWeekInMonth(ordinal, dayOfWeek), value)
+            return QuartzCronField(Type.DAY_OF_WEEK, dayOfWeekInMonth(ordinal, dayOfWeek), value)
         }
 
         private fun parseDayOfWeek(value: String): DayOfWeek {

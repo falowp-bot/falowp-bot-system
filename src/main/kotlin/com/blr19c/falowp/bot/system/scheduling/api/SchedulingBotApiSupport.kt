@@ -19,7 +19,6 @@ interface SchedulingBotApiSupport {
      */
     fun botId(): String? = null
 
-
     /**
      * @param receiveId 接收人id
      */

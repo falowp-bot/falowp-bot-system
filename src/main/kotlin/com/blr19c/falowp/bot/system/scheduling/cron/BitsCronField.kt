@@ -44,11 +44,6 @@ internal class BitsCronField private constructor(
     }
 
     /**
-     * 判断指定位置是否已设置
-     */
-    private fun getBit(index: Int): Boolean = bits and (1L shl index) != 0L
-
-    /**
      * 查找下一个已设置的位置
      */
     private fun nextSetBit(fromIndex: Int): Int {
@@ -119,12 +114,10 @@ internal class BitsCronField private constructor(
          * 解析星期字段
          */
         fun parseDaysOfWeek(value: String): BitsCronField {
-            var result = parseDate(value, Type.DAY_OF_WEEK)
-            if (result.getBit(0)) {
-                // Cron allows 0 for Sunday, but java.time uses 7.
-                result = result.copySetting(7).copyClearing(0)
-            }
-            return result
+            val result = parseDate(value, Type.DAY_OF_WEEK)
+            // Cron 允许用 0 表示星期日，java.time 统一使用 7
+            if (result.bits and BIT_0 == 0L) return result
+            return BitsCronField(Type.DAY_OF_WEEK, (result.bits and BIT_0.inv()) or (BIT_0 shl 7))
         }
 
         private fun parseDate(value: String, type: Type): BitsCronField {
@@ -210,14 +203,4 @@ internal class BitsCronField private constructor(
             return bits
         }
     }
-
-    /**
-     * 返回设置指定位置的新字段
-     */
-    private fun copySetting(index: Int): BitsCronField = BitsCronField(type(), bits or (BIT_0 shl index))
-
-    /**
-     * 返回清除指定位置的新字段
-     */
-    private fun copyClearing(index: Int): BitsCronField = BitsCronField(type(), bits and (BIT_0 shl index).inv())
 }
