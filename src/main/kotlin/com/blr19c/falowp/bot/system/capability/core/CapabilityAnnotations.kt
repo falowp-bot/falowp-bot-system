@@ -3,7 +3,7 @@ package com.blr19c.falowp.bot.system.capability.core
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
 import com.blr19c.falowp.bot.system.capability.annotation.categoryOf
 import com.blr19c.falowp.bot.system.json.Json
-import tools.jackson.databind.JsonNode
+import com.blr19c.falowp.bot.system.plugin.registerAll
 import java.lang.reflect.InvocationTargetException
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
@@ -14,6 +14,7 @@ import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.memberExtensionFunctions
 import kotlin.reflect.full.memberFunctions
 import kotlin.reflect.jvm.javaType
+import tools.jackson.databind.JsonNode
 
 /**
  * 将插件方法转换为能力注册器
@@ -24,19 +25,18 @@ internal object CapabilityAnnotations {
      * originalClass指定统一的生命周期归属,默认归属声明能力的实例类
      */
     fun register(instance: Any, originalClass: KClass<*> = instance::class) {
+        annotatedCapabilities(instance, originalClass).registerAll()
+    }
+
+    /**
+     * 解析注解但不注册,由调用方管理注册时机和可用范围
+     */
+    fun resolve(
+        instance: Any, originalClass: KClass<*>, available: (CapabilityContext) -> Boolean
+    ): List<CapabilityRegister> {
         val functions = instance::class.memberFunctions + instance::class.memberExtensionFunctions
-        val registers = functions.mapNotNull { function ->
-            function.findAnnotation<Capability>()?.let { create(instance, function, it, originalClass) }
-        }
-        val registered = mutableListOf<CapabilityRegister>()
-        try {
-            registers.forEach {
-                it.register()
-                registered.add(it)
-            }
-        } catch (exception: Exception) {
-            registered.asReversed().forEach { it.unregister() }
-            throw exception
+        return functions.mapNotNull { function ->
+            function.findAnnotation<Capability>()?.let { create(instance, function, it, originalClass, available) }
         }
     }
 
@@ -44,7 +44,8 @@ internal object CapabilityAnnotations {
      * 绑定插件实例和可信调用上下文,业务参数按声明类型反序列化
      */
     private fun create(
-        instance: Any, function: KFunction<*>, annotation: Capability, originalClass: KClass<*>
+        instance: Any, function: KFunction<*>, annotation: Capability,
+        originalClass: KClass<*>, available: (CapabilityContext) -> Boolean
     ): CapabilityRegister {
         require(function.visibility == KVisibility.PUBLIC && function.typeParameters.isEmpty()) {
             "能力方法必须公开且不能声明泛型:${function.name}"
@@ -98,6 +99,6 @@ internal object CapabilityAnnotations {
             }
             if (result == null || result == Unit) Json.readJsonNode("null")
             else Json.readJsonNode(Json.toJsonString(result))
-        }, originalClass)
+        }, originalClass, available)
     }
 }

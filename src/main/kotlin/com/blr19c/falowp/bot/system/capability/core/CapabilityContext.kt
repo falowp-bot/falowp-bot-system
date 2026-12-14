@@ -87,7 +87,7 @@ data class CapabilityContext(
             return context.copy(botApi = null)
         }
         (val sender, val source) = botApi.receiveMessage
-        val savedTarget = AdapterApplication.targetOf(botApi)
+        val savedTarget = AdapterApplication.targetOf(botApi.receiveMessage)
         val savedMessage = if (sender.id.isNotBlank()
             && source.type in setOf(SourceTypeEnum.GROUP, SourceTypeEnum.PRIVATE)
         ) {
@@ -101,7 +101,7 @@ data class CapabilityContext(
      */
     fun checkTarget(sourceId: String? = null) {
         val allowed = allowedTargets ?: return
-        val selected = target ?: botApi?.let(AdapterApplication::targetOf)
+        val selected = target ?: botApi?.receiveMessage?.let(AdapterApplication::targetOf)
         if (selected == null) {
             if (sourceId != null) throw SecurityException("缺少明确的机器人目标")
             return

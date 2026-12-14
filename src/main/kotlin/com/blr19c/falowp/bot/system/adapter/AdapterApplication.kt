@@ -1,10 +1,7 @@
 package com.blr19c.falowp.bot.system.adapter
 
 import com.blr19c.falowp.bot.system.Log
-import com.blr19c.falowp.bot.system.api.ApiAuth
-import com.blr19c.falowp.bot.system.api.BotApi
-import com.blr19c.falowp.bot.system.api.BotMessageContext
-import com.blr19c.falowp.bot.system.api.BotTarget
+import com.blr19c.falowp.bot.system.api.*
 import com.blr19c.falowp.bot.system.plugin.PluginBotApi
 import com.blr19c.falowp.bot.system.scheduling.api.SchedulingBotApiSupport
 import com.blr19c.falowp.bot.system.systemConfigListProperty
@@ -115,18 +112,21 @@ object AdapterApplication : Log {
     }
 
     /**
-     * 从当前消息定位可重新获取的机器人目标,不按账号或优先级猜测适配器
+     * 将收到的消息解析为明确的机器人目标，定时任务和能力调用不允许猜测机器人账号
      */
-    internal fun targetOf(bot: BotApi): BotTarget {
-        (val source, val self, val adapter) = bot.receiveMessage
-        val candidates = botInfos().filter {
-            it["botId"] == self.id && self.id.isNotBlank()
-                    && adapter.id in setOf(it["adapterId"], it["messageAdapterId"])
-        }
-        require(candidates.size == 1 && source.id.isNotBlank()) {
-            "无法确定定时调用的机器人目标,请显式指定target"
-        }
-        return BotTarget(candidates.single().getValue("adapterId"), self.id, source.id)
+    fun targetOf(message: ReceiveMessage): BotTarget =
+        requireNotNull(targetOrNull(message)) { "无法唯一确定消息所属机器人和会话，请显式指定目标" }
+
+    /**
+     * 消息中的适配器名称可能与运行标识不同。账号或来源缺失、适配器不可用或存在歧义时返回空
+     */
+    fun targetOrNull(message: ReceiveMessage): BotTarget? {
+        (val source, val self, val adapter) = message
+        if (self.id.isBlank() || source.id.isBlank() || adapter.id.isBlank()) return null
+        val bot = botInfos().singleOrNull {
+            it["botId"] == self.id && (it["adapterId"] == adapter.id || it["messageAdapterId"] == adapter.id)
+        } ?: return null
+        return BotTarget(bot.getValue("adapterId"), self.id, source.id)
     }
 
     /**

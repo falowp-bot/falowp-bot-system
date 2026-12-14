@@ -147,7 +147,7 @@ internal object CapabilityRuntime : Log {
             UUID.randomUUID().toString(), id, context.callerId,
             CapabilityExecutionState.RUNNING, System.currentTimeMillis(),
             target = context.target
-                ?: context.botApi?.let { runCatching { AdapterApplication.targetOf(it) }.getOrNull() },
+                ?: context.botApi?.receiveMessage?.let(AdapterApplication::targetOrNull),
             userId = context.message?.userId ?: context.botApi?.receiveMessage?.sender?.id,
             identity = context.identity
         )

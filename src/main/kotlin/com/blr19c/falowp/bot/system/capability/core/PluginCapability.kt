@@ -41,3 +41,17 @@ inline fun <reified I : Any, reified O : Any> capability(
     }
     return CapabilityRegister(info, execute, originalClass ?: execute::class)
 }
+
+/**
+ * 解析实例中通过注解声明的能力,不自动注册
+ * 适合由适配器或插件自行管理启停的能力,与自动注册共用参数和返回值约定
+ *
+ * @param instance 声明能力的实例
+ * @param originalClass 能力归属
+ * @param available 是否适合在当前上下文展示和调用,执行时仍需检查实际目标
+ */
+fun annotatedCapabilities(
+    instance: Any,
+    originalClass: KClass<*> = instance::class,
+    available: (CapabilityContext) -> Boolean = { true }
+): List<CapabilityRegister> = CapabilityAnnotations.resolve(instance, originalClass, available)

@@ -39,3 +39,38 @@ abstract class PluginRegister : Register, UnRegister {
      */
     abstract val originalClass: KClass<*>
 }
+
+/**
+ * 按声明顺序注册。失败时仅撤销本次已成功注册的对象，保留最初的异常
+ */
+fun List<PluginRegister>.registerAll() {
+    var completed = 0
+    try {
+        for (entry in this) {
+            entry.register()
+            completed++
+        }
+    } catch (failure: Throwable) {
+        subList(0, completed).release(failure)
+        throw failure
+    }
+}
+
+/**
+ * 按注册的逆序释放，单个对象清理失败时继续释放其余对象
+ */
+fun List<PluginRegister>.unregisterAll() {
+    release(null)?.let { throw it }
+}
+
+private fun List<PluginRegister>.release(cause: Throwable?): Throwable? {
+    var failure = cause
+    for (entry in asReversed()) {
+        try {
+            entry.unregister()
+        } catch (ex: Throwable) {
+            if (failure == null) failure = ex else failure.addSuppressed(ex)
+        }
+    }
+    return failure
+}

@@ -37,10 +37,10 @@ inline fun <reified T : Plugin.Listener.Hook> BotApi.runtimeHook(
     match: HookPluginRegisterMatch = HookPluginRegisterMatch.allMatch(),
     noinline block: suspend HookJoinPoint.(T, UnRegister) -> Unit
 ): UnRegister {
-    var hook: UnRegister? = null
+    lateinit var hook: UnRegister
     hook = HookPluginRegister(order, T::class, hookType, match, {
-        block.invoke(this, it, hook!!)
-    })
+        block.invoke(this, it, hook)
+    }, originalClass)
     hook.register()
     return hook
 }

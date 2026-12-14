@@ -1,9 +1,10 @@
 package com.blr19c.falowp.bot.system.capability
 
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
-import com.blr19c.falowp.bot.system.capability.core.CapabilityAnnotations
+import com.blr19c.falowp.bot.system.capability.core.annotatedCapabilities
 import com.blr19c.falowp.bot.system.capability.extension.*
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
+import com.blr19c.falowp.bot.system.plugin.registerAll
 
 /**
  * 系统能力统一注册入口
@@ -17,6 +18,6 @@ object SystemCapabilities {
         listOf(
             StatusCapabilities, PluginCapabilities, AdapterCapabilities,
             MessageCapabilities, BotApiCapabilities, ConfigCapabilities, TaskCapabilities
-        ).forEach { CapabilityAnnotations.register(it, SystemCapabilities::class) }
+        ).flatMap { annotatedCapabilities(it, SystemCapabilities::class) }.registerAll()
     }
 }
