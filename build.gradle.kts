@@ -75,12 +75,6 @@ configurations.all {
     }
 }
 
-val javadocJar = tasks.register<Jar>("javadocJar") {
-    description = "javadoc"
-    archiveClassifier.set("javadoc")
-    from(tasks.getByName("javadoc"))
-}
-
 val sourcesJar = tasks.register<Jar>("sourcesJar") {
     description = "sources"
     archiveClassifier.set("sources")
@@ -88,7 +82,7 @@ val sourcesJar = tasks.register<Jar>("sourcesJar") {
 }
 
 tasks.named("assemble") {
-    dependsOn(javadocJar, sourcesJar)
+    dependsOn("plainJavadocJar", sourcesJar)
 }
 
 mavenPublishing {
