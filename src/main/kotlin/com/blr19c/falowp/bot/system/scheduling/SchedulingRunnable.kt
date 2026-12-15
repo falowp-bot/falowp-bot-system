@@ -35,8 +35,6 @@ class SchedulingRunnable(
     @Volatile
     private var currentFuture: Deferred<Unit>? = null
 
-    private var scheduledExecutionTime: Instant? = null
-
     /**
      * 取消任务执行
      */
@@ -79,25 +77,22 @@ class SchedulingRunnable(
      */
     fun schedule(): SchedulingRunnable? {
         if (cancelled.get()) return null
-        scheduledExecutionTime = this.trigger.nextExecutionTime(this.triggerContext) ?: return null
-        val initialDelay = (scheduledExecutionTime!!.toEpochMilli() - System.currentTimeMillis()).milliseconds
-        val future = executor.async(start = CoroutineStart.LAZY) { asyncRun(initialDelay) }
+        val scheduled = trigger.nextExecutionTime(triggerContext) ?: return null
+        val future = executor.async(start = CoroutineStart.LAZY) { asyncRun(scheduled) }
         this.currentFuture = future
         if (cancelled.get()) future.cancel() else future.start()
         return this
     }
 
-
     /**
      * 执行当前任务并调度下一次
      */
-    private suspend fun run() {
+    private suspend fun run(scheduled: Instant) {
         val actualExecutionTime = Instant.now()
         delegateRun()
         val completionTime = Instant.now()
         mutex.withLock {
-            this.scheduledExecutionTime ?: throw IllegalStateException("No scheduled execution")
-            this.triggerContext.update(this.scheduledExecutionTime!!, actualExecutionTime, completionTime)
+            triggerContext.update(scheduled, actualExecutionTime, completionTime)
             if (!cancelled.get()) {
                 schedule()
             }
@@ -126,12 +121,13 @@ class SchedulingRunnable(
     /**
      * 延迟到触发时间后执行任务
      */
-    private suspend fun asyncRun(initialDelay: Duration) {
+    private suspend fun asyncRun(scheduled: Instant) {
         try {
             awaitInit()
-            delay(initialDelay)
-            GreetingTask.delayNextGoodMorning(this.trigger.useGreeting)
-            this.run()
+            // 适配器初始化可能跨过触发点，只等待剩余时间
+            delay((scheduled.toEpochMilli() - System.currentTimeMillis()).milliseconds)
+            GreetingTask.delayNextGoodMorning(trigger.useGreeting)
+            run(scheduled)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Throwable) {
@@ -139,20 +135,19 @@ class SchedulingRunnable(
                 "定时任务调度异常[${plugin.originalClass}], 将尝试调度下一次执行",
                 ReflectionUtils.skipReflectionException(ex)
             )
-            rescheduleAfterFailure()
+            rescheduleAfterFailure(scheduled)
         }
     }
 
     /**
      * 调度协程自身异常时，跳过当前触发点并尝试恢复后续调度
      */
-    private suspend fun rescheduleAfterFailure() {
+    private suspend fun rescheduleAfterFailure(scheduled: Instant) {
         val now = Instant.now()
         mutex.withLock {
             if (cancelled.get()) {
                 return
             }
-            val scheduled = scheduledExecutionTime ?: now
             triggerContext.update(scheduled, now, now)
             schedule()
         }

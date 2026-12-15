@@ -17,36 +17,23 @@ internal class BitsCronField private constructor(
      */
     override fun nextOrSame(temporal: Temporal): Temporal? {
         var candidate = temporal
-        var current = type()[candidate]
-        var next = nextSetBit(current)
-        if (next == -1) {
-            candidate = type().rollForward(candidate)
-            next = nextSetBit(0)
-        }
-        if (next == current) {
-            return candidate
-        }
-
-        var attempts = 0
-        while (current != next && attempts++ < CronExpression.MAX_ATTEMPTS) {
-            candidate = type().elapseUntil(candidate, next)
-            current = type()[candidate]
-            next = nextSetBit(current)
-            if (next == -1) {
-                candidate = type().rollForward(candidate)
-                next = nextSetBit(0)
+        repeat(CronExpression.MAX_ATTEMPTS) {
+            val current = type()[candidate]
+            val next = nextSetBit(current)
+            if (next == current) {
+                return if (candidate === temporal) candidate else type().reset(candidate)
             }
+            // 进位已将当前字段归到最小值，重新匹配以免在零点、月初等边界重复进位
+            candidate = if (next == -1) type().rollForward(candidate) else type().elapseUntil(candidate, next)
         }
-        if (attempts >= CronExpression.MAX_ATTEMPTS) {
-            return null
-        }
-        return type().reset(candidate)
+        return null
     }
 
     /**
-     * 查找下一个已设置的位置
+     * 查找下一个已设置的位置，纳秒值可能超出位图范围
      */
     private fun nextSetBit(fromIndex: Int): Int {
+        if (fromIndex >= Long.SIZE_BITS) return -1
         val result = bits and (MASK shl fromIndex)
         return if (result != 0L) java.lang.Long.numberOfTrailingZeros(result) else -1
     }

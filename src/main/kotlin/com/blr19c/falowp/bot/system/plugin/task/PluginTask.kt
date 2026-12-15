@@ -28,9 +28,9 @@ fun cronScheduling(
 /**
  * 周期执行任务
  *
- * @param period 执行周期
+ * @param period 执行周期，至少1毫秒
  * @param initialDelay 首次执行延时时间
- * @param fixedRate 是否为固定速率执行
+ * @param fixedRate 固定频率按计划时间执行，跳过已错过的周期。默认从上次完成时开始计时
  * @param useGreeting 跟随系统的闲时状态执行定时
  * @param block 执行内容
  */

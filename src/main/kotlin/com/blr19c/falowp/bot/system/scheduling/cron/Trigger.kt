@@ -53,9 +53,14 @@ data class CronTrigger(
     /**
      * 获取Cron下一次执行时间
      */
-    override fun nextExecutionTime(triggerContext: TriggerContext): Instant? {
+    override fun nextExecutionTime(triggerContext: TriggerContext): Instant? = nextAfter(scheduledDate(triggerContext))
+
+    /**
+     * 根据指定时刻计算下一次触发时间，供早晚安任务使用同一个时间基准
+     */
+    internal fun nextAfter(instant: Instant): Instant? {
         val zoneOffset = ZoneOffset.of(systemConfigProperty("zoneOffset") { "+8" })
-        val date = scheduledDate(triggerContext).atZone(zoneOffset).toLocalDateTime()
+        val date = instant.atZone(zoneOffset).toLocalDateTime()
         return cronExpression.next(date)?.toInstant(zoneOffset)
     }
 }
@@ -77,22 +82,29 @@ data class PeriodicTrigger(
      */
     val initialDelay: Duration = 0.seconds,
     /**
-     * 跟随系统的闲时状态执行定时
+     * 调度器通过 [Trigger.useGreeting] 判断是否等待闲时结束
      */
     override val useGreeting: Boolean,
 ) : Trigger {
 
+    private val intervalMillis = period.inWholeMilliseconds.also {
+        require(period.isFinite() && it > 0) { "任务周期必须为至少1毫秒的有限时长" }
+    }
+
     /**
-     * 获取周期任务下一次执行时间
+     * 固定间隔从任务完成时开始计时，固定频率沿用原计划的时间点
+     * 登录等待、闲时或执行耗时跨过多个周期时跳过已错过的触发点，避免集中补跑
      */
-    override fun nextExecutionTime(triggerContext: TriggerContext): Instant? {
-        val lastExecution = triggerContext.lastScheduledExecutionTime()
+    override fun nextExecutionTime(triggerContext: TriggerContext): Instant {
+        val last = triggerContext.lastScheduledExecutionTime()
             ?: return Instant.ofEpochMilli(System.currentTimeMillis() + initialDelay.inWholeMilliseconds)
-        return if (fixedRate) lastExecution.plusMillis(period.inWholeMilliseconds)
-        else scheduledDate(triggerContext).plusMillis(period.inWholeMilliseconds)
+        val completion = scheduledDate(triggerContext)
+        if (!fixedRate) return completion.plusMillis(intervalMillis)
+        val elapsed = completion.toEpochMilli() - last.toEpochMilli()
+        val nextIndex = elapsed / intervalMillis + 1
+        return last.plusMillis(nextIndex * intervalMillis)
     }
 }
-
 
 /**
  * 在程序完全启动之后执行
