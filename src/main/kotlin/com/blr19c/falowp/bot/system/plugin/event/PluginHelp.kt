@@ -4,7 +4,6 @@ import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.api.SendMessage
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum.GROUP
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum.PRIVATE
-import com.blr19c.falowp.bot.system.expand.encodeToBase64String
 import com.blr19c.falowp.bot.system.listener.events.HelpEvent
 import com.blr19c.falowp.bot.system.listener.hooks.HelpEventHook
 import com.blr19c.falowp.bot.system.plugin.PluginInfo
@@ -42,9 +41,9 @@ class PluginHelp(pluginList: List<PluginInfo>) : suspend (BotApi, HelpEvent) -> 
         withPluginHook(botApi, hook) {
             val page = helpEvent.page(hook.pluginInfo)
             val message = if (page == null) {
-                SendMessage.builder("没有此功能的帮助").build()
+                SendMessage { text("没有此功能的帮助") }
             } else {
-                SendMessage.builder().image(page.render().encodeToBase64String()).build()
+                SendMessage { image(page.render()) }
             }
             when (helpEvent.source.type) {
                 GROUP -> botApi.sendGroup(message, sourceId = helpEvent.source.id)

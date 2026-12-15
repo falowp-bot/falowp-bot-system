@@ -5,8 +5,8 @@ import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.api.BotSelf
 import com.blr19c.falowp.bot.system.api.SendMessageChain
+import com.blr19c.falowp.bot.system.api.SourceTypeEnum
 import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
-import com.blr19c.falowp.bot.system.capability.core.CapabilityIdentity
 import com.blr19c.falowp.bot.system.capability.core.CapabilityInfo
 import com.blr19c.falowp.bot.system.capability.core.CapabilityRegister
 import com.blr19c.falowp.bot.system.json.Json
@@ -114,7 +114,7 @@ internal object MessagePluginCapabilities {
 
     /**
      * 根据已知上下文筛选工具,自定义匹配仍在真实调用时由原消息入口检查
-     * 服务身份未选择消息场景时允许发现工具,调用时必须提供有效上下文
+     * 消息入口只在有发送者和会话的上下文中提供,管理端通过消息列表查看注册信息
      */
     private fun available(plugin: MessagePluginRegister, context: CapabilityContext): Boolean {
         if (PluginManagement.messagePluginInfos()
@@ -122,9 +122,11 @@ internal object MessagePluginCapabilities {
         ) return false
         val received = context.botApi?.receiveMessage?.takeIf { context.target == null }
         val message = context.message
-        if (received == null && message == null) return context.identity.type == CapabilityIdentity.Type.SERVICE
+        if (received == null && message == null) return false
         val sourceType = message?.sourceType ?: received?.source?.type
         val userId = message?.userId ?: received?.sender?.id
+        if (userId.isNullOrBlank() || (received != null && received.source.id.isBlank())) return false
+        if (sourceType != SourceTypeEnum.PRIVATE && sourceType != SourceTypeEnum.GROUP) return false
         val adapterId = received?.adapter?.id ?: context.target?.let { (val adapterId, val botId) ->
             AdapterApplication.botInfos().singleOrNull {
                 it["adapterId"] == adapterId && it["botId"] == botId

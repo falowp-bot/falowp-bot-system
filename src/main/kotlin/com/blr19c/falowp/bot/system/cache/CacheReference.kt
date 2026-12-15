@@ -1,6 +1,7 @@
 package com.blr19c.falowp.bot.system.cache
 
 import kotlinx.coroutines.runBlocking
+import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 import kotlin.time.Duration
 
@@ -11,14 +12,14 @@ import kotlin.time.Duration
 class CacheReference<T : Any>(
     duration: Duration,
     private val block: suspend () -> T,
-) {
+) : ReadOnlyProperty<Any?, T> {
     private val cache = CacheMap<Unit, T>(duration) { block.invoke() }
     private val read by cache
 
     /**
      * 作为委托属性读取缓存值
      */
-    operator fun getValue(thisRef: Any?, property: KProperty<*>): T {
+    override operator fun getValue(thisRef: Any?, property: KProperty<*>): T {
         return runBlocking { read(Unit) }
     }
 

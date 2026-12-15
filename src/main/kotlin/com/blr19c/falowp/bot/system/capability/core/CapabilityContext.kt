@@ -60,6 +60,21 @@ data class CapabilityContext(
     }
 
     /**
+     * 解析只依赖会话的能力。服务可显式选择目标,用户调用仍需校验消息发送者
+     */
+    suspend fun resolveConversationBotApi(originalClass: KClass<*>): BotApi {
+        if (identity.type != CapabilityIdentity.Type.SERVICE || message != null || target == null) {
+            return resolveMessageBotApi(originalClass)
+        }
+        val bot = resolveBotApi(originalClass)
+        (val id, val type) = bot.receiveMessage.source
+        require(id == target.sourceId && (type == SourceTypeEnum.GROUP || type == SourceTypeEnum.PRIVATE)) {
+            "机器人返回的会话与调用目标不符"
+        }
+        return bot
+    }
+
+    /**
      * 获取消息能力使用的机器人,回复和插件调用共用身份与会话校验
      */
     suspend fun resolveMessageBotApi(originalClass: KClass<*>): BotApi {

@@ -52,6 +52,13 @@ object EventManager : Log {
     }
 
     /**
+     * 检查当前事件是否有可用的插件监听器或系统事件订阅者
+     * 适配器可据此决定是否查询额外资料，仍需正常发布事件
+     */
+    fun hasSubscribers(type: KClass<out Plugin.Listener.Event>): Boolean =
+        SystemEvents.hasSubscribers() || eventPlugins[type].orEmpty().any { PluginRuntime.enabled(it.originalClass) }
+
+    /**
      * 异步分发事件，监听器独立执行，单个监听器失败不影响事件发布和其他监听器
      */
     fun <T : Plugin.Listener.Event> publishEvent(botApi: BotApi, event: T) {

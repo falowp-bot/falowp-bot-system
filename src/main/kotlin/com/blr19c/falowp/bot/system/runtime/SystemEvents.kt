@@ -44,6 +44,11 @@ object SystemEvents {
     fun events(): SharedFlow<SystemEventRecord> = events.asSharedFlow()
 
     /**
+     * 用于判断是否需要补充可选事件信息，不影响事件发布
+     */
+    internal fun hasSubscribers(): Boolean = events.subscriptionCount.value > 0
+
+    /**
      * 发布事件,不阻塞业务执行
      */
     fun publish(event: SystemEvent) {

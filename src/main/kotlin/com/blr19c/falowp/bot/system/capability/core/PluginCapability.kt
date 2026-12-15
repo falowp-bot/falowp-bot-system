@@ -7,6 +7,7 @@ import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import tools.jackson.databind.JsonNode
 import kotlin.reflect.KClass
+import tools.jackson.core.JacksonException
 
 /**
  * 能力
@@ -20,6 +21,7 @@ import kotlin.reflect.KClass
  * @param readOnly 是否只读
  * @param originalClass 所属插件,默认使用初始化中的插件类
  * @param category 展示分类
+ * @param requiresTarget 无当前会话时是否需要选择调用目标
  * @param block 执行内容(负责业务参数校验)
  */
 @Suppress("SameParameterValue")
@@ -33,13 +35,27 @@ inline fun <reified I : Any, reified O : Any> capability(
     readOnly: Boolean = false,
     originalClass: KClass<*>? = PluginRuntime.currentOwner(),
     category: String = "",
+    requiresTarget: Boolean = false,
     crossinline block: suspend CapabilityContext.(I) -> O,
 ): CapabilityRegister {
-    val info = CapabilityInfo(id, name, desc, inputSchema, outputSchema, auth, readOnly, category = category)
+    val info = CapabilityInfo(
+        id, name, desc, inputSchema, outputSchema, auth, readOnly, category = category, requiresTarget = requiresTarget
+    )
     val execute: suspend CapabilityContext.(JsonNode) -> JsonNode = { input ->
-        Json.readJsonNode(Json.toJsonString(block(Json.readObj<I>(input))))
+        val argument = decodeCapabilityInput { Json.readObj<I>(input) }
+        Json.readJsonNode(Json.toJsonString(block(argument)))
     }
     return CapabilityRegister(info, execute, originalClass ?: execute::class)
+}
+
+/**
+ * 仅转换入参解码异常,处理函数内部解析外部响应失败不归为调用参数错误
+ */
+@PublishedApi
+internal inline fun <T> decodeCapabilityInput(decode: () -> T): T = try {
+    decode()
+} catch (_: JacksonException) {
+    throw CapabilityException(CapabilityFailure.Reason.INVALID_INPUT)
 }
 
 /**

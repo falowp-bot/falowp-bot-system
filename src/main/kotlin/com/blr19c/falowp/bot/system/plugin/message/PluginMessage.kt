@@ -24,7 +24,10 @@ fun message(
 ): PluginRegister {
     return MessagePluginRegister(
         order,
-        MessageMatch.Build().regex(regex).auth(auth).build(),
+        MessageMatch.build {
+            regex(regex)
+            auth(auth)
+        },
         terminateEvent,
         block
     )
@@ -69,7 +72,10 @@ fun queueMessage(
     block: suspend BotApi.(args: Array<String>) -> Unit
 ): PluginRegister {
     return queueMessage(
-        MessageMatch.Build().regex(regex).auth(auth).build(),
+        MessageMatch.build {
+            regex(regex)
+            auth(auth)
+        },
         order,
         terminateEvent,
         queueCapacity,

@@ -10,8 +10,3 @@ data class CapabilityOptions(val timeoutMillis: Long = 60000) {
         require(timeoutMillis > 0) { "执行超时时间必须大于0" }
     }
 }
-
-/**
- * 能力执行超时
- */
-class CapabilityTimeoutException : IllegalStateException("能力执行超时")

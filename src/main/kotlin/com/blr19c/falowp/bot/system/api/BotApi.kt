@@ -42,7 +42,7 @@ abstract class BotApi(val receiveMessage: ReceiveMessage, val originalClass: KCl
      * 发送群聊消息
      * @param sendMessageChain 需要发送的消息链
      * @param reference 是否引用原消息
-     * @param forward 是否已转发形式发送
+     * @param forward 是否以转发形式发送
      */
     abstract suspend fun sendGroup(
         vararg sendMessageChain: SendMessageChain,
@@ -55,7 +55,7 @@ abstract class BotApi(val receiveMessage: ReceiveMessage, val originalClass: KCl
      * 发送给所有群聊
      * @param sendMessageChain 需要发送的消息链
      * @param reference 是否引用原消息
-     * @param forward 是否已转发形式发送
+     * @param forward 是否以转发形式发送
      */
     abstract suspend fun sendAllGroup(
         vararg sendMessageChain: SendMessageChain,
@@ -107,6 +107,50 @@ abstract class BotApi(val receiveMessage: ReceiveMessage, val originalClass: KCl
         if (receiveMessage.private()) return sendPrivate(*sendMessageChain, reference = reference, forward = forward)
         throw IllegalStateException("未知的消息类型")
     }
+
+    /**
+     * 在当前机器人上下文中构建消息。适配器 DSL 可以校验会话，消息链本身不持有机器人实例
+     */
+    inline fun buildMessage(block: SendMessage.Builder.() -> Unit): SendMessageChain =
+        SendMessage.Builder(this).apply(block).build()
+
+    /**
+     * 构建并回复当前会话，引用与转发参数沿用消息链发送流程
+     */
+    suspend inline fun sendReply(
+        reference: Boolean = false,
+        forward: Boolean = false,
+        block: SendMessage.Builder.() -> Unit
+    ) = sendReply(buildMessage(block), reference = reference, forward = forward)
+
+    /**
+     * 构建并发送一条群聊消息
+     */
+    suspend inline fun sendGroup(
+        sourceId: String = receiveMessage.source.id,
+        reference: Boolean = false,
+        forward: Boolean = false,
+        block: SendMessage.Builder.() -> Unit
+    ) = sendGroup(buildMessage(block), sourceId = sourceId, reference = reference, forward = forward)
+
+    /**
+     * 构建并发送一条私聊消息
+     */
+    suspend inline fun sendPrivate(
+        sourceId: String = receiveMessage.source.id,
+        reference: Boolean = false,
+        forward: Boolean = false,
+        block: SendMessage.Builder.() -> Unit
+    ) = sendPrivate(buildMessage(block), sourceId = sourceId, reference = reference, forward = forward)
+
+    /**
+     * 构建一次消息链，交由适配器向所有群发送
+     */
+    suspend inline fun sendAllGroup(
+        reference: Boolean = false,
+        forward: Boolean = false,
+        block: SendMessage.Builder.() -> Unit
+    ) = sendAllGroup(buildMessage(block), reference = reference, forward = forward)
 
     /**
      * 获取机器人自身信息

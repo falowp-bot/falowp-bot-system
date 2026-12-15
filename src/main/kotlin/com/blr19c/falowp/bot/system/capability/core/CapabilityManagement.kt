@@ -36,7 +36,7 @@ object CapabilityManagement {
     fun infos(context: CapabilityContext): List<CapabilityInfo> {
         val caller = CapabilityAuthorization.prepare(context)
         return capabilities.values
-            .filter { PluginRuntime.enabled(it.originalClass) && it.available(caller) }
+            .filter { PluginRuntime.enabled(it.originalClass) && it.available.invoke(caller) }
             .map { it.info }
             .filter { CapabilityAuthorization.visible(caller, it) }
             .sortedBy { it.id }
@@ -44,6 +44,7 @@ object CapabilityManagement {
 
     /**
      * 等待处理函数及其结构化子协程完成,不等待插件后台任务
+     * 保留调用异常供本地处理,对外展示时使用[CapabilityFailure.from]转换
      */
     suspend fun invoke(
         id: String,
@@ -57,6 +58,7 @@ object CapabilityManagement {
 
     /**
      * 提交能力调用,通过执行ID查询结果
+     * 提交成功后的失败信息见[CapabilityExecution.failure]
      */
     fun submit(
         id: String,
@@ -105,7 +107,7 @@ object CapabilityManagement {
     private fun obtain(id: String, context: CapabilityContext): CapabilityRegister {
         val register = capabilities[id] ?: throw IllegalArgumentException("未找到能力:$id")
         check(PluginRuntime.enabled(register.originalClass)) { "插件未启用:${register.originalClass}" }
-        if (!register.available(context) || !CapabilityAuthorization.visible(
+        if (!register.available.invoke(context) || !CapabilityAuthorization.visible(
                 context,
                 register.info
             )

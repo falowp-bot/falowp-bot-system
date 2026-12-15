@@ -34,4 +34,8 @@ data class CapabilityInfo(
      * 展示分类,不参与能力标识、权限和生命周期判断
      */
     val category: String = "",
+    /**
+     * 在没有当前会话的入口调用时,需要先选择机器人和会话目标
+     */
+    val requiresTarget: Boolean = false,
 )

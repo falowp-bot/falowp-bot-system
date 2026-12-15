@@ -22,4 +22,12 @@ annotation class Capability(
      * 展示分类,未指定时使用所属类或文件的默认分类
      */
     val category: String = "",
+    /**
+     * 在没有当前会话的入口调用时,需要先选择机器人和会话目标
+     */
+    val requiresTarget: Boolean = false,
+    /**
+     * 仅在具备消息发送者和会话信息时提供，不能用服务身份代替消息发送者
+     */
+    val requiresMessage: Boolean = false,
 )

@@ -6,6 +6,7 @@ import com.blr19c.falowp.bot.system.capability.annotation.Capability
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityCategory
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
 import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
+import com.blr19c.falowp.bot.system.resource.MediaResource
 import tools.jackson.databind.JsonNode
 import java.net.URI
 
@@ -18,19 +19,21 @@ internal object BotApiCapabilities {
      * 获取机器人自身信息
      */
     @Capability(
+        requiresTarget = true,
         id = "system.bot.self", name = "机器人自身信息",
         desc = "获取调用上下文所选机器人的账号、昵称和头像信息",
         auth = ApiAuth.ORDINARY_MEMBER, readOnly = true
     )
     suspend fun CapabilityContext.self(): SelfInfo {
         val self = resolveBotApi(SystemCapabilities::class).self()
-        return SelfInfo(self.id, self.nickname, self.avatar.info)
+        return SelfInfo(self.id, self.nickname, self.avatar.urlOrNull().orEmpty())
     }
 
     /**
      * 发送群聊消息
      */
     @Capability(
+        requiresTarget = true,
         id = "system.bot.sendGroup", name = "发送群聊消息",
         desc = "调用BotApi.sendGroup发送消息链,指定target时接收人必须与target一致;返回表示接口已完成,不保证对方已收到",
         inputSchema = SEND_SCHEMA,
@@ -55,6 +58,7 @@ internal object BotApiCapabilities {
      * 发送私聊消息
      */
     @Capability(
+        requiresTarget = true,
         id = "system.bot.sendPrivate", name = "发送私聊消息",
         desc = "调用BotApi.sendPrivate发送消息链,指定target时接收人必须与target一致;返回表示接口已完成,不保证对方已收到",
         inputSchema = SEND_SCHEMA,
@@ -79,6 +83,7 @@ internal object BotApiCapabilities {
      * 回复当前消息
      */
     @Capability(
+        requiresTarget = true,
         id = "system.bot.sendReply", name = "回复当前消息",
         desc = "回复可信消息上下文所在的群聊或私聊,支持消息链,不允许指定其他接收人;普通成员可用,仍受能力范围和扩展授权限制;非管理员媒体仅支持HTTP、HTTPS地址及图片Base64",
         inputSchema = REPLY_SCHEMA,
@@ -102,6 +107,7 @@ internal object BotApiCapabilities {
      * 发送给所有群聊
      */
     @Capability(
+        requiresTarget = true,
         id = "system.bot.sendAllGroup", name = "向所有群聊发送消息",
         desc = "调用BotApi.sendAllGroup向所选机器人的所有群广播;仅允许没有目标范围限制的调用,实际群列表和支持情况由适配器决定",
         inputSchema = REPLY_SCHEMA,
@@ -126,28 +132,46 @@ internal object BotApiCapabilities {
         require(messages.isArray && !messages.isEmpty) { "消息链不能为空" }
         return messages.iterator().asSequence().map { elements ->
             require(elements.isArray && !elements.isEmpty) { "消息链不能为空" }
-            val builder = SendMessage.builder()
-            elements.forEach { element ->
-                val type = element.path("type").asString()
-                val value = element.path("value").asString()
-                val emojiType = element.path("emojiType").asString("")
-                val display = element.path("display").asString("")
-                require(value.isNotBlank()) { "消息内容不能为空" }
-                require(type == "EMOJI" || emojiType.isEmpty() && display.isEmpty()) { "非表情消息不能指定表情属性" }
-                if (type in setOf("IMAGE", "VOICE", "VIDEO")) checkMedia(type, value)
+            SendMessage {
+                elements.forEach { element -> appendElement(this, element) }
+            }
+        }.toList().toTypedArray()
+    }
+
+    /**
+     * 能力调用与 Kotlin DSL 共用消息构建器，按元素类型检查参数及媒体读取权限
+     */
+    private fun CapabilityContext.appendElement(builder: SendMessage.Builder, element: JsonNode) {
+        val type = element.path("type").asString("")
+        val value = element.path("value").asString("")
+        val name = element.path("name").asString("").ifBlank { null }
+        val emojiType = element.path("emojiType").asString("")
+        val display = element.path("display").asString("")
+        require(type == "EMOJI" || emojiType.isEmpty() && display.isEmpty()) { "非表情消息不能指定表情属性" }
+        require(name == null || type == "FILE") { "只有文件消息可以指定文件名" }
+        require(value.isNotBlank()) { "消息内容不能为空" }
+        when (type) {
+            "TEXT" -> builder.text(value)
+            "AT" -> builder.at(value)
+            "NUDGE" -> builder.nudge(value)
+            "EMOJI" -> builder.emoji(value, emojiType, display)
+            "IMAGE" -> {
+                checkMedia(type, value)
+                builder.image(value)
+            }
+
+            "VOICE", "VIDEO", "FILE" -> {
+                checkMedia(type, value)
+                val resource = MediaResource.uri(URI(value))
                 when (type) {
-                    "TEXT" -> builder.text(value)
-                    "AT" -> builder.at(value)
-                    "IMAGE" -> builder.image(value)
-                    "VOICE" -> builder.voice(URI(value))
-                    "VIDEO" -> builder.video(URI(value))
-                    "NUDGE" -> builder.nudge(value)
-                    "EMOJI" -> builder.emoji(value, emojiType, display)
-                    else -> throw IllegalArgumentException("不支持的消息类型:$type")
+                    "VOICE" -> builder.voice(resource)
+                    "VIDEO" -> builder.video(resource)
+                    else -> builder.file(resource, name ?: resource.metadata.name ?: "file")
                 }
             }
-            builder.build()
-        }.toList().toTypedArray()
+
+            else -> throw IllegalArgumentException("不支持的消息类型 $type")
+        }
     }
 
     /**
@@ -205,7 +229,7 @@ internal object BotApiCapabilities {
     data class SelfInfo(
         @CapabilityParam(desc = "机器人账号ID") val id: String,
         @CapabilityParam(desc = "机器人昵称") val nickname: String,
-        @CapabilityParam(desc = "头像原始信息,可为URL、Base64或file URI") val avatar: String,
+        @CapabilityParam(desc = "头像网络地址,未提供时为空") val avatar: String,
     )
 
     /**
@@ -223,13 +247,14 @@ internal object BotApiCapabilities {
               "properties": {
                 "type": {
                   "type": "string",
-                  "enum": ["TEXT", "AT", "IMAGE", "VOICE", "VIDEO", "NUDGE", "EMOJI"],
-                  "description": "文本、提及、图片、语音、视频、轻推或表情,具体支持情况由适配器决定"
+                  "enum": ["TEXT", "AT", "IMAGE", "VOICE", "VIDEO", "FILE", "NUDGE", "EMOJI"],
+                  "description": "消息元素类型，原生展示形式由适配器决定"
                 },
                 "value": {
                   "type": "string",
-                  "description": "非空消息内容:TEXT为文本,AT和NUDGE为用户ID,EMOJI为表情ID,IMAGE为URL、Base64或file URI,VOICE和VIDEO为URI"
+                  "description": "文本、用户或表情 ID、媒体 URI，图片也支持 Base64"
                 },
+                "name": {"type": "string", "description": "文件名，仅 FILE 可用"},
                 "emojiType": {"type": "string", "description": "表情类型,仅EMOJI使用", "default": ""},
                 "display": {"type": "string", "description": "表情展示文本,仅EMOJI使用", "default": ""}
               },

@@ -13,7 +13,6 @@ class HelpItem internal constructor(info: PluginInfo, val enabled: Boolean) {
     /**
      * 供渲染器解析插图的插件资源根目录
      */
-    @Suppress("unused")
     val resourceDirectory = ScanUtils.pluginPath(info.instance::class)
 }
 
@@ -27,7 +26,6 @@ sealed class HelpPage(val title: String) {
      * 按插件标签分组的功能目录
      */
     class Menu internal constructor(items: List<HelpItem>) : HelpPage("功能菜单") {
-        @Suppress("unused")
         val groups = items.groupBy { it.plugin.tag.ifBlank { "其他" } }
     }
 

@@ -3,6 +3,7 @@ package com.blr19c.falowp.bot.system.cache
 import com.blr19c.falowp.bot.system.Log
 import com.google.common.cache.CacheBuilder
 import kotlinx.coroutines.*
+import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 import kotlin.time.Duration
 import kotlin.time.toJavaDuration
@@ -15,7 +16,7 @@ class CacheMap<K : Any, V : Any>(
     duration: Duration,
     maximumSize: Long? = null,
     private val block: suspend (K) -> V,
-) : Log {
+) : Log, ReadOnlyProperty<Any?, suspend (K) -> V> {
     private val cache = CacheBuilder.newBuilder()
         .expireAfterWrite(duration.toJavaDuration())
         .apply { maximumSize?.let { maximumSize(it) } }
@@ -26,7 +27,7 @@ class CacheMap<K : Any, V : Any>(
     /**
      * 作为委托属性读取缓存加载函数
      */
-    operator fun getValue(thisRef: Any?, property: KProperty<*>): suspend (K) -> V {
+    override operator fun getValue(thisRef: Any?, property: KProperty<*>): suspend (K) -> V {
         return { key: K -> load(key) }
     }
 

@@ -68,7 +68,8 @@ internal object CapabilityAnnotations {
             else Json.readJsonNode(annotation.inputSchema),
             if (annotation.outputSchema.isBlank()) CapabilityTypeSchema.output(function.returnType)
             else Json.readJsonNode(annotation.outputSchema),
-            annotation.auth, annotation.readOnly, category = annotation.categoryOf(instance.javaClass)
+            annotation.auth, annotation.readOnly, category = annotation.categoryOf(instance.javaClass),
+            requiresTarget = annotation.requiresTarget
         )
         return CapabilityRegister(info, { value ->
             val arguments = mutableMapOf<KParameter, Any?>()
@@ -85,7 +86,7 @@ internal object CapabilityAnnotations {
                     require(!argument.isNull || parameter.type.isMarkedNullable || jsonNode) { "能力参数不能为空:$name" }
                     arguments[parameter] = if (jsonNode && !parameter.type.isMarkedNullable) {
                         argument
-                    } else {
+                    } else decodeCapabilityInput {
                         Json.objectMapper().readValue<Any>(argument.toString(), inputTypes.getValue(parameter))
                     }
                 } else {
@@ -99,6 +100,9 @@ internal object CapabilityAnnotations {
             }
             if (result == null || result == Unit) Json.readJsonNode("null")
             else Json.readJsonNode(Json.toJsonString(result))
-        }, originalClass, available)
+        }, originalClass) { context ->
+            val hasMessage = if (context.target == null) context.botApi != null else context.message != null
+            available(context) && (!annotation.requiresMessage || hasMessage)
+        }
     }
 }

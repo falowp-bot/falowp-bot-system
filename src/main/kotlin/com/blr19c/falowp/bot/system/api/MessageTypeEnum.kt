@@ -1,9 +1,8 @@
 package com.blr19c.falowp.bot.system.api
 
 /**
- * 消息类型
+ * 消息主类型和可单独匹配的内容类型
  */
-@Suppress("UNUSED")
 enum class MessageTypeEnum {
 
     /**
@@ -35,4 +34,24 @@ enum class MessageTypeEnum {
      * 其他消息
      */
     OTHER,
+
+    /**
+     * 文本
+     */
+    TEXT,
+
+    /**
+     * 提及
+     */
+    AT,
+
+    /**
+     * 图片
+     */
+    IMAGE,
+
+    /**
+     * 表情
+     */
+    EMOJI,
 }

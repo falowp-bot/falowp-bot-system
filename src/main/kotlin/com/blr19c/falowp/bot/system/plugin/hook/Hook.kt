@@ -32,6 +32,7 @@ suspend fun withPluginHook(
  * 注意:请使用hook内的botApi而不是注册hook的botApi
  */
 inline fun <reified T : Plugin.Listener.Hook> BotApi.runtimeHook(
+    @Suppress("SameParameterValue")
     hookType: HookTypeEnum,
     order: Int = 0,
     match: HookPluginRegisterMatch = HookPluginRegisterMatch.allMatch(),

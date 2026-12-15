@@ -5,6 +5,7 @@ package com.blr19c.falowp.bot.system.capability.core
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.adapter.AdapterApplication
 import com.blr19c.falowp.bot.system.api.ApiAuth
+import com.blr19c.falowp.bot.system.capability.core.CapabilityFailure.Reason
 import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import kotlinx.coroutines.*
@@ -49,12 +50,13 @@ internal object CapabilityRuntime : Log {
         input: JsonNode,
         options: CapabilityOptions = CapabilityOptions(),
     ): JsonNode = coroutineScope {
-        check(permits.tryAcquire()) { "能力调用数量已达上限" }
+        if (!permits.tryAcquire()) throw CapabilityException(Reason.BUSY)
         try {
+            val snapshot = Json.readJsonNode(Json.toJsonString(input))
             val execution = createExecution(register.pluginId, context)
             jobs[execution.id] = currentCoroutineContext().job
             update(execution)
-            execute(register, context, Json.readJsonNode(Json.toJsonString(input)), execution, options)
+            execute(register, context, snapshot, execution, options)
         } finally {
             permits.release()
         }
@@ -70,7 +72,7 @@ internal object CapabilityRuntime : Log {
         options: CapabilityOptions = CapabilityOptions(),
     ): CapabilityExecution {
         val snapshot = Json.readJsonNode(Json.toJsonString(input))
-        check(permits.tryAcquire()) { "能力调用数量已达上限" }
+        if (!permits.tryAcquire()) throw CapabilityException(Reason.BUSY)
         val execution = createExecution(register.pluginId, context)
         val job = executor.launch(start = CoroutineStart.LAZY) {
             try {
@@ -88,16 +90,8 @@ internal object CapabilityRuntime : Log {
             val unfinished = synchronized(executions) {
                 executions[execution.id]?.state == CapabilityExecutionState.RUNNING
             }
-            if (unfinished) {
-                update(
-                    execution.copy(
-                        state = if (cause != null && cause !is CancellationException) CapabilityExecutionState.FAILED
-                        else CapabilityExecutionState.CANCELLED,
-                        completedAt = System.currentTimeMillis(),
-                        error = cause?.takeUnless { it is CancellationException }
-                            ?.let { it.message ?: it.javaClass.simpleName }
-                    ))
-            }
+            //延迟启动的任务可能在进入执行函数前就被取消
+            if (unfinished) finish(execution, cause)
         }
         update(execution)
         PluginRuntime.track(register.originalClass, job)
@@ -170,7 +164,11 @@ internal object CapabilityRuntime : Log {
                     PluginRuntime.execute(register.originalClass) { register.block(context, input) }
                 }
             } ?: throw CapabilityTimeoutException()
-            CapabilitySchema.validate(register.info.outputSchema, result, "返回结果")
+            try {
+                CapabilitySchema.validate(register.info.outputSchema, result, "返回结果")
+            } catch (_: IllegalArgumentException) {
+                throw CapabilityException(Reason.INVALID_OUTPUT)
+            }
             currentCoroutineContext().ensureActive()
             update(
                 execution.copy(
@@ -179,33 +177,29 @@ internal object CapabilityRuntime : Log {
                 )
             )
             return result
-        } catch (ex: CapabilityTimeoutException) {
-            update(
-                execution.copy(
-                    state = CapabilityExecutionState.TIMED_OUT,
-                    completedAt = System.currentTimeMillis(), error = "能力执行超时"
-                )
-            )
-            throw ex
-        } catch (ex: CancellationException) {
-            update(
-                execution.copy(
-                    state = CapabilityExecutionState.CANCELLED,
-                    completedAt = System.currentTimeMillis()
-                )
-            )
-            throw ex
         } catch (ex: Throwable) {
-            update(
-                execution.copy(
-                    state = CapabilityExecutionState.FAILED,
-                    completedAt = System.currentTimeMillis(), error = ex.message ?: ex.javaClass.simpleName
-                )
-            )
-            throw ex
+            //处理函数内部的超时不取消调用方,外层超时仍按协程取消处理
+            val cause = if (ex is TimeoutCancellationException && currentCoroutineContext().isActive) {
+                CapabilityTimeoutException()
+            } else ex
+            finish(execution, cause)
+            throw cause
         } finally {
             jobs.remove(execution.id)
         }
+    }
+
+    /**
+     * 同步调用和异步任务使用相同的终态,取消不记录失败原因
+     */
+    private fun finish(execution: CapabilityExecution, cause: Throwable?) {
+        val failure = cause?.takeUnless { it is CancellationException }?.let(CapabilityFailure::from)
+        val state = when (failure?.reason) {
+            null -> CapabilityExecutionState.CANCELLED
+            Reason.TIMEOUT -> CapabilityExecutionState.TIMED_OUT
+            else -> CapabilityExecutionState.FAILED
+        }
+        update(execution.copy(state = state, completedAt = System.currentTimeMillis(), failure = failure))
     }
 
     private fun update(execution: CapabilityExecution) {

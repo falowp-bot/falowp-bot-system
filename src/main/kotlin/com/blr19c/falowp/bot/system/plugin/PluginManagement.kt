@@ -128,7 +128,7 @@ object PluginManagement : Log {
                 PluginRuntime.execute(plugin.originalClass) {
                     var executed = false
                     withPluginHook(botApi, MessagePluginExecutionHook(receiveMessage, plugin)) {
-                        plugin.block(botApi, args)
+                        plugin.block.invoke(botApi, args)
                         executed = true
                     }
                     check(executed) { "消息插件调用已被Hook终止:$pluginId" }
@@ -238,13 +238,12 @@ object PluginManagement : Log {
      */
     private suspend fun executeQueueMessagePlugin(queue: QueueEntry?, botApiJob: BotApiJob): Boolean {
         queue ?: return false
-        val [_, _, onSuccess, onOverFlow] = queue.register
         val channel = queue.channel
         if (channel.offer(botApiJob)) {
-            onSuccess.invoke(botApiJob.botApi, channel.size())
+            queue.register.onSuccess.invoke(botApiJob.botApi, channel.size())
         } else {
             botApiJob.job.cancel()
-            onOverFlow.invoke(botApiJob.botApi)
+            queue.register.onOverFlow.invoke(botApiJob.botApi)
         }
         return true
     }
@@ -266,7 +265,7 @@ object PluginManagement : Log {
         val job = launch(exceptionHandler, start = CoroutineStart.LAZY) {
             PluginRuntime.execute(plugin.originalClass) {
                 withPluginHook(botApi, MessagePluginExecutionHook(message, plugin)) {
-                    plugin.block(botApi, args.toTypedArray())
+                    plugin.block.invoke(botApi, args.toTypedArray())
                 }
             }
         }

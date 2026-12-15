@@ -5,6 +5,8 @@ import com.blr19c.falowp.bot.system.capability.SystemCapabilities
 import com.blr19c.falowp.bot.system.capability.annotation.Capability
 import com.blr19c.falowp.bot.system.capability.annotation.CapabilityParam
 import com.blr19c.falowp.bot.system.capability.core.CapabilityContext
+import com.blr19c.falowp.bot.system.capability.core.CapabilityException
+import com.blr19c.falowp.bot.system.capability.core.CapabilityFailure
 import com.blr19c.falowp.bot.system.capability.core.CapabilityManagement
 import com.blr19c.falowp.bot.system.capability.core.CapabilitySchema
 import com.blr19c.falowp.bot.system.json.Json
@@ -108,7 +110,12 @@ internal object TaskCapabilities {
         val context = snapshotForTask()
         val savedInput = Json.toJsonString(input)
         val task = TaskPluginRegister(trigger, {
-            CapabilityManagement.invoke(capabilityId, context, Json.readJsonNode(savedInput))
+            try {
+                CapabilityManagement.invoke(capabilityId, context, Json.readJsonNode(savedInput))
+            } catch (ex: Exception) {
+                //调度器会记录任务异常,只向它传递可公开的失败信息
+                throw CapabilityException(CapabilityFailure.from(ex))
+            }
         }, SystemCapabilities::class)
         task.register()
         return mapOf("id" to task.pluginId)

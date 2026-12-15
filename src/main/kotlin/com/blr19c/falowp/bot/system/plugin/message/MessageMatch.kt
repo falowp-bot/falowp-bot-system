@@ -1,9 +1,12 @@
 package com.blr19c.falowp.bot.system.plugin.message
 
 import com.blr19c.falowp.bot.system.api.ApiAuth
+import com.blr19c.falowp.bot.system.api.MessageDsl
 import com.blr19c.falowp.bot.system.api.MessageTypeEnum
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 import com.blr19c.falowp.bot.system.api.SourceTypeEnum
+import kotlin.reflect.KClass
+import kotlin.reflect.full.safeCast
 
 /**
  * 消息类插件匹配规则
@@ -30,7 +33,7 @@ data class MessageMatch(
      */
     val sourceType: SourceTypeEnum? = null,
     /**
-     * 匹配消息类型
+     * 匹配消息主类型或其中一个内容类型
      */
     val messageType: MessageTypeEnum? = null,
     /**
@@ -46,8 +49,10 @@ data class MessageMatch(
     /**
      * 消息匹配规则构建器
      */
+    @MessageDsl
     @Suppress("unused")
     class Build(private var match: MessageMatch = allMatch()) {
+        private var adapterFilter: ((Any) -> Boolean)? = null
 
         /**
          * 设置是否仅匹配at机器人的消息
@@ -95,7 +100,20 @@ data class MessageMatch(
          * 设置适配器匹配
          */
         fun adapterId(id: String) = apply {
+            require(id.isNotBlank()) { "适配器标识不能为空" }
+            require(match.adapterId == null || match.adapterId == id) { "同一条规则不能指定多个适配器" }
             match = match.copy(adapterId = id)
+        }
+
+        /**
+         * 仅在适配器和挂载数据类型均匹配时检查平台消息
+         */
+        fun <T : Any> adapter(id: String, type: KClass<T>, predicate: T.() -> Boolean) = apply {
+            adapterId(id)
+            val previous = adapterFilter
+            adapterFilter = { data ->
+                previous?.invoke(data) != false && type.safeCast(data)?.let(predicate) == true
+            }
         }
 
         /**
@@ -119,11 +137,21 @@ data class MessageMatch(
         /**
          * 构建匹配规则
          */
-        fun build(): MessageMatch = match
+        fun build(): MessageMatch {
+            val filter = adapterFilter ?: return match
+            val custom = match.customBlock
+            return match.copy(customBlock = { message ->
+                filter(message.adapter.data) && custom?.invoke(message) != false
+            })
+        }
     }
 
-
     companion object {
+        /**
+         * 组合消息匹配条件，所有条件均满足时触发插件
+         */
+        inline fun build(block: Build.() -> Unit): MessageMatch = Build().apply(block).build()
+
         /**
          * 匹配全部消息
          */
@@ -140,7 +168,7 @@ data class MessageMatch(
                 && this.regex?.matches(receiveMessage.content.message) != false
                 && this.sendId?.contains(receiveMessage.sender.id) != false
                 && this.sourceType?.equals(receiveMessage.source.type) != false
-                && this.messageType?.equals(receiveMessage.messageType) != false
+                && (messageType == null || receiveMessage.hasType(messageType))
                 && this.adapterId?.equals(receiveMessage.adapter.id) != false
                 && (this.atMe != true || receiveMessage.atMe())
                 && this.customBlock?.invoke(receiveMessage) != false

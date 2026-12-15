@@ -15,14 +15,10 @@ class ChannelQueue<E>(capacity: Int = Channel.UNLIMITED) {
     private val count = LongAdder()
 
     /**
-     * 添加元素，队列已满时抛出异常
+     * 入队成功返回 true，队列已满或已关闭时抛出异常。需要判断入队结果时使用 [offer]
      */
-    fun add(element: E): Boolean {
-        if (channel.trySend(element).isFailure) {
-            throw IllegalStateException("Queue full")
-        }
-        count.increment()
-        return true
+    fun add(element: E): Boolean = offer(element).also { added ->
+        check(added) { "Queue full or closed" }
     }
 
     /**

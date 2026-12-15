@@ -130,12 +130,7 @@ signing {
     if (!key.isNullOrBlank() && !pass.isNullOrBlank()) {
         useInMemoryPgpKeys(key, pass)
     } else {
-        //如果本地gpg采用homebrew安装 需要手动指定位置
-        //signing.gnupg.executable=/opt/homebrew/bin/gpg
-        //如果本地gpg出现无法输入密码问题 请尝试
-        //brew install pinentry-mac
-        //echo "pinentry-program /opt/homebrew/bin/pinentry-mac" >> ~/.gnupg/gpg-agent.conf
-        //gpgconf --kill gpg-agent
+        // 本地签名使用 GnuPG，Homebrew 安装时可通过 signing.gnupg.executable 指定路径
         useGpgCmd()
     }
     sign(publishing.publications)

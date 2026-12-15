@@ -42,7 +42,7 @@ enum class CapabilityExecutionState {
  * @param startedAt 开始时间(毫秒时间戳)
  * @param completedAt 结束时间(毫秒时间戳)
  * @param result 执行结果
- * @param error 失败原因
+ * @param failure 失败或超时时的分类和错误码
  */
 data class CapabilityExecution(
     val id: String,
@@ -52,8 +52,13 @@ data class CapabilityExecution(
     val startedAt: Long,
     val completedAt: Long? = null,
     val result: JsonNode? = null,
-    val error: String? = null,
+    val failure: CapabilityFailure? = null,
     val target: BotTarget? = null,
     val userId: String? = null,
     val identity: CapabilityIdentity = CapabilityIdentity(callerId, CapabilityIdentity.Type.SERVICE),
-)
+) {
+    /**
+     * 供调用端直接展示的安全提示
+     */
+    val error: String? get() = failure?.error
+}

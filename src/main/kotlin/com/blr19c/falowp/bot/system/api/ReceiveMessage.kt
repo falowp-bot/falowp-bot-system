@@ -1,12 +1,10 @@
 package com.blr19c.falowp.bot.system.api
 
-import com.blr19c.falowp.bot.system.expand.ImageUrl
-import java.net.URI
+import com.blr19c.falowp.bot.system.resource.MediaResource
 
 /**
  * 接收的消息
  */
-@Suppress("unused")
 data class ReceiveMessage(
     /**
      * 消息ID
@@ -58,6 +56,14 @@ data class ReceiveMessage(
     }
 
     /**
+     * 按主类型或内容匹配消息。保留适配器为事件和系统上下文指定的主类型
+     */
+    fun hasType(type: MessageTypeEnum): Boolean = when (type) {
+        MessageTypeEnum.MESSAGE, MessageTypeEnum.OTHER -> messageType == type
+        else -> messageType == type || content.contains(type)
+    }
+
+    /**
      * 是否为群聊消息
      */
     fun group(): Boolean {
@@ -97,7 +103,7 @@ data class ReceiveMessage(
         /**
          * 图片
          */
-        val image: List<ImageUrl>,
+        val image: List<MediaResource>,
         /**
          * 表情
          */
@@ -135,14 +141,29 @@ data class ReceiveMessage(
             message.isNotEmpty() || image.isNotEmpty() || at.isNotEmpty() || emoji.isNotEmpty()
 
         /**
-         * 根据内容推断消息类型
+         * 匹配混合消息中的独立元素。只检查元数据，不读取附件和被引用的消息
+         */
+        operator fun contains(type: MessageTypeEnum): Boolean = when (type) {
+            MessageTypeEnum.TEXT -> message.isNotEmpty()
+            MessageTypeEnum.AT -> at.isNotEmpty()
+            MessageTypeEnum.IMAGE -> image.isNotEmpty()
+            MessageTypeEnum.EMOJI -> emoji.isNotEmpty()
+            MessageTypeEnum.VOICE -> voice != null
+            MessageTypeEnum.VIDEO -> video != null
+            MessageTypeEnum.SHARE -> share.isNotEmpty()
+            MessageTypeEnum.FILE -> file.isNotEmpty()
+            MessageTypeEnum.MESSAGE, MessageTypeEnum.OTHER -> toMessageType() == type
+        }
+
+        /**
+         * 普通图文消息沿用 MESSAGE，包含多种内容时优先选择独立媒体类型
          */
         fun toMessageType(): MessageTypeEnum {
             return when {
                 this.video != null -> MessageTypeEnum.VIDEO
                 this.voice != null -> MessageTypeEnum.VOICE
                 this.share.isNotEmpty() -> MessageTypeEnum.SHARE
-                this.file.isNotEmpty() -> MessageTypeEnum.FILE
+                file.isNotEmpty() -> MessageTypeEnum.FILE
                 hasMessageContent() -> MessageTypeEnum.MESSAGE
                 else -> MessageTypeEnum.OTHER
             }
@@ -182,11 +203,11 @@ data class ReceiveMessage(
         /**
          * 缩略图
          */
-        val thumbnail: ImageUrl,
+        val thumbnail: MediaResource,
         /**
-         * 视频地址
+         * 视频资源
          */
-        val src: URI,
+        val resource: MediaResource,
         /**
          * 视频大小
          */
@@ -202,9 +223,9 @@ data class ReceiveMessage(
          */
         val id: String,
         /**
-         * 语音地址
+         * 语音资源
          */
-        val src: URI,
+        val resource: MediaResource,
     )
 
     /**
@@ -230,7 +251,7 @@ data class ReceiveMessage(
         /**
          * 预览图
          */
-        val preview: ImageUrl,
+        val preview: MediaResource,
         /**
          * 资源(或者点击跳转的地址)
          */
@@ -254,13 +275,13 @@ data class ReceiveMessage(
          */
         val name: String,
         /**
-         * 文件地址
+         * 文件资源
          */
-        val src: URI,
+        val resource: MediaResource,
         /**
          * 文件大小
          */
-        val size: Long,
+        val size: Long
     )
 
     /**
@@ -282,7 +303,7 @@ data class ReceiveMessage(
         /**
          * 头像
          */
-        val avatar: ImageUrl,
+        val avatar: MediaResource,
     ) {
         companion object {
 
@@ -290,7 +311,7 @@ data class ReceiveMessage(
              * 创建空用户
              */
             fun empty(): User {
-                return User("", "", ApiAuth.ORDINARY_MEMBER, ImageUrl.empty())
+                return User("", "", ApiAuth.ORDINARY_MEMBER, MediaResource.empty())
             }
 
         }
