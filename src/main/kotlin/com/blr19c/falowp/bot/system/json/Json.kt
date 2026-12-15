@@ -20,16 +20,23 @@ import java.nio.ByteBuffer
 import java.time.LocalDateTime
 import java.util.*
 
+/**
+ * 为全局JSON和Ktor客户端、服务端注册相同的基础模块
+ */
+private fun jsonMapperBuilder(): JsonMapper.Builder {
+    val module = SimpleModule()
+        .addDeserializer(LocalDateTime::class.java, LocalDateTimeDeserializer)
+    return JsonMapper.builder()
+        .addModule(KotlinModule.Builder().build())
+        .addModule(module)
+}
 
 /**
- * json序列化
+ * JSON序列化
  */
 object Json {
     private val json: ObjectMapper by lazy {
-        val module = SimpleModule()
-        module.addDeserializer(LocalDateTime::class.java, LocalDateTimeDeserializer)
-        JsonMapper.builder()
-            .addModule(KotlinModule.Builder().build())
+        jsonMapperBuilder()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
             .enable(DateTimeFeature.WRITE_DATES_WITH_ZONE_ID)
             .changeDefaultPropertyInclusion { it.withValueInclusion(JsonInclude.Include.NON_NULL) }
@@ -199,10 +206,7 @@ fun io.ktor.client.plugins.contentnegotiation.ContentNegotiationConfig.jackson3(
     contentType: ContentType = ContentType.Application.Json,
     block: ObjectMapper.() -> Unit = {}
 ) {
-    val mapper = JsonMapper.builder()
-        .addModule(KotlinModule.Builder().build())
-        .build()
-        .apply(block)
+    val mapper = jsonMapperBuilder().build().apply(block)
 
     register(contentType, Jackson3Converter(mapper))
 }
@@ -214,10 +218,7 @@ fun io.ktor.server.plugins.contentnegotiation.ContentNegotiationConfig.jackson3(
     contentType: ContentType = ContentType.Application.Json,
     block: ObjectMapper.() -> Unit = {}
 ) {
-    val mapper = JsonMapper.builder()
-        .addModule(KotlinModule.Builder().build())
-        .build()
-        .apply(block)
+    val mapper = jsonMapperBuilder().build().apply(block)
 
     register(contentType, Jackson3Converter(mapper))
 }

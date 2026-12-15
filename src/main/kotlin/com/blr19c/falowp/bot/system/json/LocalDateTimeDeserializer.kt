@@ -2,19 +2,20 @@ package com.blr19c.falowp.bot.system.json
 
 import tools.jackson.core.JsonParser
 import tools.jackson.databind.DeserializationContext
-import tools.jackson.databind.ValueDeserializer
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
+import tools.jackson.databind.ext.javatime.deser.LocalDateTimeDeserializer as JacksonLocalDateTimeDeserializer
 
 /**
- * LocalDateTime反序列化器
+ * 兼容日期和时间以空格分隔的LocalDateTime
  */
-object LocalDateTimeDeserializer : ValueDeserializer<LocalDateTime>() {
+object LocalDateTimeDeserializer : JacksonLocalDateTimeDeserializer() {
+
     /**
-     * 反序列化yyyy-MM-dd HH:mm:ss格式时间
+     * 仅将日期后的空格替换为ISO分隔符，保留Jackson的日期校验和精度处理
      */
-    override fun deserialize(p: JsonParser, ctxt: DeserializationContext): LocalDateTime {
-        val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-        return LocalDateTime.parse(p.string, formatter)
+    override fun _fromString(p: JsonParser, ctxt: DeserializationContext, value: String): LocalDateTime? {
+        val text = value.trim()
+        val normalized = if (text.getOrNull(10) == ' ') text.replaceRange(10, 11, "T") else text
+        return super._fromString(p, ctxt, normalized)
     }
 }
