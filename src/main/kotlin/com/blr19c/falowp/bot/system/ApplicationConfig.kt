@@ -25,6 +25,7 @@ import java.io.InputStream
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.TimeZone
 
 /**
  * 资源&配置
@@ -35,9 +36,8 @@ object Resources : Log {
      * 初始化资源和配置
      */
     fun configure() {
-        log().info("初始化资源文件")
         currentApplicationConfig()
-        log().info("初始化资源文件完成")
+        log().info("初始化资源文件完成，系统时区为 {}", systemZoneOffset())
     }
 }
 
@@ -84,7 +84,16 @@ private class ConfigSnapshot(val overrides: ObjectNode = Json.objectMapper().cre
     }
 }
 
-private val configState by lazy { MutableStateFlow(ConfigSnapshot()) }
+/**
+ * 将进程默认时区与配置同步，使依赖 JVM 默认时区的日期转换遵循相同约定
+ */
+private fun ConfigSnapshot.applyTimeZone() {
+    TimeZone.setDefault(TimeZone.getTimeZone(offset))
+}
+
+private val configState by lazy {
+    MutableStateFlow(ConfigSnapshot().apply { applyTimeZone() })
+}
 
 private fun currentApplicationConfig(): JacksonYAMLValue = configState.value.config
 
@@ -161,7 +170,9 @@ fun updateConfig(key: String, value: JsonNode?) {
     } else {
         node.set(segments.last(), Json.readJsonNode(Json.toJsonString(value)))
     }
-    configState.value = ConfigSnapshot(root)
+    val next = ConfigSnapshot(root)
+    if (next.offset != configState.value.offset) next.applyTimeZone()
+    configState.value = next
     SystemEvents.publish(ConfigChangedEvent(key))
 }
 

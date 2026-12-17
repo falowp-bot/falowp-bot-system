@@ -4,7 +4,7 @@
 #    nickname: ""
 #    #超级管理员账号
 #    administrator: [ ]
-#    #系统 UTC 偏移量，支持小时与时分格式
+#    #系统 UTC 偏移量，同时设置 JVM 默认时区，支持小时与时分格式
 #    zoneOffset: "+8"
 #    #协议适配器位置
 #    adapterPackage:

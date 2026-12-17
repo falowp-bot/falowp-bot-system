@@ -18,6 +18,15 @@ plugins {
 group = "com.blr19c.falowp"
 version = "3.0.0-alpha.6"
 
+// 合并打包后应用清单属于宿主，框架版本使用独立资源
+tasks.processResources {
+    val systemVersion = project.version.toString()
+    inputs.property("systemVersion", systemVersion)
+    filesMatching("META-INF/falowp-bot-system.version") {
+        expand("version" to systemVersion)
+    }
+}
+
 kotlin {
     jvmToolchain(25)
 }
