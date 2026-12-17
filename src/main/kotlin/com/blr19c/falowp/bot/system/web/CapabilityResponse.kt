@@ -10,6 +10,7 @@ import io.ktor.server.response.*
 /**
  * 仅包装能力的执行或提交,接入方自行处理登录、请求校验和授权
  */
+@Suppress("unused")
 suspend inline fun ApplicationCall.respondCapability(status: HttpStatusCode = HttpStatusCode.OK, block: () -> Any) {
     val result = try {
         block()
@@ -38,6 +39,7 @@ internal fun CapabilityFailure.status(): HttpStatusCode = when (reason) {
 /**
  * 根据外部服务的HTTP状态提供默认分类,有业务错误码时由插件优先判断
  */
+@Suppress("unused")
 fun serviceFailure(status: Int, code: Long? = null): CapabilityFailure {
     val reason = when (status) {
         in 200..299 -> if (code == null) Reason.INVALID_RESPONSE else Reason.BUSINESS

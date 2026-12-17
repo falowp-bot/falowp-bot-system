@@ -3,7 +3,7 @@ package com.blr19c.falowp.bot.system.plugin
 import com.blr19c.falowp.bot.system.api.ReceiveMessage
 
 /**
- * 插件工具/一个特殊的插件 只会激活其object::init方法
+ * 标记由框架加载和管理的单例工具，声明目标必须是 object
  */
 annotation class PluginUtils
 
@@ -22,7 +22,7 @@ annotation class Plugin(
      */
     val desc: String = "",
     /**
-     * 标签(相同标签的插件在默认的帮助展示时会放在一起)
+     * 帮助目录按标签分组
      */
     val tag: String = "其他",
     /**
@@ -33,6 +33,12 @@ annotation class Plugin(
      * 是否隐藏
      */
     val hidden: Boolean = false,
+    /**
+     * 二级帮助的别名正则，仅用于匹配帮助事件中的功能名
+     * 注册名精确匹配和忽略空白、大小写的匹配均未命中时，才对去除首尾空白的功能名进行完整匹配
+     * 空白或无效表达式不参与匹配，多个候选同时命中时不返回详情
+     */
+    val helpRegex: String = "",
 ) {
 
     /**

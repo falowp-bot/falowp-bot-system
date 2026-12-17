@@ -14,6 +14,7 @@ data class CapabilityFailure(val reason: Reason, val code: Long? = null) {
     /**
      * 调用权限和外部账号权限分别判断,外部请求失败时不能推断写操作是否生效
      */
+    @Suppress("unused")
     enum class Reason(val description: String) {
         INVALID_INPUT("能力参数不正确，请检查输入"),
         ACCESS_DENIED("没有调用该能力的权限"),

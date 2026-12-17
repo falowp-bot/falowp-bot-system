@@ -12,6 +12,7 @@ package com.blr19c.falowp.bot.system.resource
  */
 data class MediaMetadata(
     val name: String? = null,
+    @Suppress("unused", "RedundantSuppression")
     val contentType: String? = null,
     val size: Long? = null,
     val md5: String? = null,

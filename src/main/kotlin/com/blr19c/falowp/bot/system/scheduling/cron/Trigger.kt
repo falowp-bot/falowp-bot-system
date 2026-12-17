@@ -1,7 +1,7 @@
 package com.blr19c.falowp.bot.system.scheduling.cron
 
 import com.blr19c.falowp.bot.system.cache.OnlyReadOnceReference
-import com.blr19c.falowp.bot.system.systemConfigProperty
+import com.blr19c.falowp.bot.system.systemZoneOffset
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.time.Duration
@@ -58,8 +58,7 @@ data class CronTrigger(
     /**
      * 根据指定时刻计算下一次触发时间，供早晚安任务使用同一个时间基准
      */
-    internal fun nextAfter(instant: Instant): Instant? {
-        val zoneOffset = ZoneOffset.of(systemConfigProperty("zoneOffset") { "+8" })
+    internal fun nextAfter(instant: Instant, zoneOffset: ZoneOffset = systemZoneOffset()): Instant? {
         val date = instant.atZone(zoneOffset).toLocalDateTime()
         return cronExpression.next(date)?.toInstant(zoneOffset)
     }

@@ -85,18 +85,21 @@ object PluginRuntime : Log {
     }
 
     /**
+     * 仅查找指定插件自身提供的接口实现
+     */
+    internal fun <T : Any> enabledInstance(owner: KClass<*>, type: KClass<T>): T? {
+        if (!type.java.isAssignableFrom(owner.java)) return null
+        val entry = entries[owner] ?: return null
+        return synchronized(entry) {
+            if (entry.state == PluginState.ENABLED) type.java.cast(entry.instance) else null
+        }
+    }
+
+    /**
      * 从已加载的插件中查找启用的接口实现，避免单独维护实例及启停状态
      */
     internal fun <T : Any> enabledInstances(type: KClass<T>): List<T> {
-        return entries.entries.asSequence()
-            .filter { type.java.isAssignableFrom(it.key.java) }
-            .sortedBy { it.key.java.name }
-            .mapNotNull { [_, entry] ->
-                synchronized(entry) {
-                    if (entry.state == PluginState.ENABLED) type.java.cast(entry.instance) else null
-                }
-            }
-            .toList()
+        return entries.keys.mapNotNull { enabledInstance(it, type) }.sortedBy { it.javaClass.name }
     }
 
     /**

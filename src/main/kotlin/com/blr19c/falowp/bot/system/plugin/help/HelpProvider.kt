@@ -26,16 +26,19 @@ data class HelpHero(val title: String, val subtitle: String, val label: String, 
 /**
  * 提示和卡片的语义颜色，默认使用文档主题色
  */
+@Suppress("unused")
 enum class HelpTone { PRIMARY, INFO, SUCCESS, WARNING, ERROR }
 
 /**
  * 正文和插图的水平对齐方式
  */
+@Suppress("unused")
 enum class HelpAlign { LEFT, CENTER, RIGHT }
 
 /**
  * 正文层级，由渲染器匹配字体和字号
  */
+@Suppress("unused")
 enum class HelpTextStyle { BODY, STRONG, CAPTION }
 
 /**

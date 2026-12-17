@@ -62,6 +62,7 @@ data class CapabilityContext(
     /**
      * 解析只依赖会话的能力。服务可显式选择目标,用户调用仍需校验消息发送者
      */
+    @Suppress("unused")
     suspend fun resolveConversationBotApi(originalClass: KClass<*>): BotApi {
         if (identity.type != CapabilityIdentity.Type.SERVICE || message != null || target == null) {
             return resolveMessageBotApi(originalClass)

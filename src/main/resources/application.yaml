@@ -1,24 +1,29 @@
 #bot:
 #  system:
 #    #机器人名称
-#    nickname: "小花落"
+#    nickname: ""
 #    #超级管理员账号
 #    administrator: [ ]
-#    #时区
+#    #系统 UTC 偏移量，支持小时与时分格式
 #    zoneOffset: "+8"
 #    #协议适配器位置
 #    adapterPackage:
 #      - com.xx
 #    #插件位置
 #    pluginPackage:
-#      - com.xx
-#    #帮助渲染器优先顺序，填写实现类全名或简单类名，未列出的按默认顺序尝试
+#      - com.example.plugins
 #    help:
+#      #应用目录渲染器，填写实现类全名或唯一的简单类名，默认使用通用渲染器
+#      menuRenderer: ""
+#      #通用渲染器优先顺序，未列出的按默认顺序尝试
 #      renderers: [ ]
 #    #早晚安(闲时)
 #    greeting:
 #      goodMorning: "0 0 7 * * ?"
 #      goodNight: "0 0 23 * * ?"
+#    #HTTP 客户端，请求显式指定的 User-Agent 优先，留空使用默认桌面版 Chrome 标识
+#    webClient:
+#      userAgent: ""
 #    #web
 #    web:
 #      port: 8051

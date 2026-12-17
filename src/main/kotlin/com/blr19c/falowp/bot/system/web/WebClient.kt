@@ -5,21 +5,20 @@ package com.blr19c.falowp.bot.system.web
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.json.Json
 import com.blr19c.falowp.bot.system.json.jackson3
-import com.blr19c.falowp.bot.system.readResource
+import com.blr19c.falowp.bot.system.systemConfigProperty
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.*
+import io.ktor.client.plugins.api.SendingRequest
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.logging.*
 import io.ktor.client.plugins.websocket.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
-import kotlinx.coroutines.runBlocking
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ArrayNode
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets.UTF_8
 import kotlin.time.Duration.Companion.minutes
 
@@ -38,12 +37,26 @@ object WebClient : Log {
     }
 }
 
-private val client by lazy(LazyThreadSafetyMode.PUBLICATION) {
+private const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+
+/**
+ * 请求头优先于客户端默认值，合并后仅保留第一个有效的 User-Agent
+ */
+private val defaultUserAgent = createClientPlugin("DefaultUserAgent") {
+    on(SendingRequest) { request, _ ->
+        val agents = request.headers.getAll(HttpHeaders.UserAgent)
+        val agent = agents?.firstOrNull { it.isNotBlank() } ?: commonUserAgent()
+        if (agents?.singleOrNull() != agent) request.headers[HttpHeaders.UserAgent] = agent
+    }
+}
+
+private val client by lazy {
     HttpClient(CIO) {
         defaultRequest {
             contentType(ContentType.Application.Json)
-            header(HttpHeaders.UserAgent, commonUserAgent())
         }
+        install(defaultUserAgent)
         install(WebSockets)
         install(ContentNegotiation) {
             jackson3 {}
@@ -56,15 +69,6 @@ private val client by lazy(LazyThreadSafetyMode.PUBLICATION) {
         install(Logging) {
             logger = Logger.DEFAULT
             level = LogLevel.NONE
-        }
-    }
-}
-
-private val commonUserAgent by lazy(LazyThreadSafetyMode.PUBLICATION) {
-    runBlocking {
-        readResource("system/webclient/useragent.txt") {
-            val reader = BufferedReader(InputStreamReader(it))
-            reader.lines().toList()
         }
     }
 }
@@ -90,9 +94,12 @@ fun longTimeoutWebclient(): HttpClient {
 }
 
 /**
- * 请求头
+ * 读取当前默认 User-Agent，配置为空或包含非打印 ASCII 字符时使用内置值
  */
-fun commonUserAgent(): String = commonUserAgent.random()
+fun commonUserAgent(): String {
+    val agent = systemConfigProperty("webClient.userAgent") { DEFAULT_USER_AGENT }
+    return agent.trim(' ').takeIf { it.isNotEmpty() && it.all { char -> char in ' '..'~' } } ?: DEFAULT_USER_AGENT
+}
 
 /**
  * body转为JsonNode

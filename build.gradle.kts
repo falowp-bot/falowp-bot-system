@@ -16,7 +16,7 @@ plugins {
 }
 
 group = "com.blr19c.falowp"
-version = "3.0.0-alpha.5"
+version = "3.0.0-alpha.6"
 
 kotlin {
     jvmToolchain(25)

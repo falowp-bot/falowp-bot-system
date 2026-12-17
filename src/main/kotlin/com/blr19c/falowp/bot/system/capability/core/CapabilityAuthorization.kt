@@ -52,6 +52,7 @@ object CapabilityAuthorization {
      * 显式移除已注销提供方的默认授权要求,仅用于可信配置变更
      * 已绑定该提供方的上下文仍然要求它存在
      */
+    @Suppress("unused")
     @Synchronized
     fun removeRequirement(id: String) {
         check(!providers.containsKey(id)) { "请先注销授权提供方:$id" }

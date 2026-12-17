@@ -2,19 +2,23 @@ package com.blr19c.falowp.bot.system.scheduling
 
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.adapter.AdapterApplication
+import com.blr19c.falowp.bot.system.awaitZoneOffsetChange
 import com.blr19c.falowp.bot.system.listener.hooks.TaskPluginExecutionHook
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
 import com.blr19c.falowp.bot.system.plugin.task.TaskPluginRegister
 import com.blr19c.falowp.bot.system.scheduling.api.SchedulingBotApi
+import com.blr19c.falowp.bot.system.scheduling.cron.CronTrigger
 import com.blr19c.falowp.bot.system.scheduling.cron.Trigger
 import com.blr19c.falowp.bot.system.scheduling.cron.TriggerContext
 import com.blr19c.falowp.bot.system.scheduling.tasks.GreetingTask
+import com.blr19c.falowp.bot.system.systemZoneOffset
 import com.blr19c.falowp.bot.system.utils.ReflectionUtils
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -77,8 +81,12 @@ class SchedulingRunnable(
      */
     fun schedule(): SchedulingRunnable? {
         if (cancelled.get()) return null
-        val scheduled = trigger.nextExecutionTime(triggerContext) ?: return null
-        val future = executor.async(start = CoroutineStart.LAZY) { asyncRun(scheduled) }
+        val offset = systemZoneOffset()
+        val scheduled = when (trigger) {
+            is CronTrigger -> trigger.nextAfter(trigger.scheduledDate(triggerContext), offset)
+            else -> trigger.nextExecutionTime(triggerContext)
+        } ?: return null
+        val future = executor.async(start = CoroutineStart.LAZY) { asyncRun(scheduled, offset) }
         this.currentFuture = future
         if (cancelled.get()) future.cancel() else future.start()
         return this
@@ -121,12 +129,23 @@ class SchedulingRunnable(
     /**
      * 延迟到触发时间后执行任务
      */
-    private suspend fun asyncRun(scheduled: Instant) {
+    private suspend fun asyncRun(initial: Instant, initialOffset: ZoneOffset) {
+        var scheduled = initial
         try {
             awaitInit()
-            // 适配器初始化可能跨过触发点，只等待剩余时间
-            delay((scheduled.toEpochMilli() - System.currentTimeMillis()).milliseconds)
-            GreetingTask.delayNextGoodMorning(trigger.useGreeting)
+            if (trigger is CronTrigger) {
+                var offset = initialOffset
+                while (true) {
+                    val due = awaitScheduledTime(scheduled, offset)
+                    if (due && (!trigger.useGreeting || GreetingTask.awaitMorning(offset))) break
+                    // 时区变化只重算未执行的计划，不补发已错过的触发点
+                    offset = systemZoneOffset()
+                    scheduled = trigger.nextAfter(Instant.now(), offset) ?: return
+                }
+            } else {
+                delay((scheduled.toEpochMilli() - System.currentTimeMillis()).milliseconds)
+                GreetingTask.delayNextGoodMorning(trigger.useGreeting)
+            }
             run(scheduled)
         } catch (ex: CancellationException) {
             throw ex
@@ -162,4 +181,16 @@ class SchedulingRunnable(
         }
     }
 
+}
+
+/**
+ * 等待指定时刻。等待期间若系统时区发生变化，返回 false 提示调用方重新计算
+ */
+internal suspend fun awaitScheduledTime(scheduled: Instant, offset: ZoneOffset): Boolean {
+    val remaining = scheduled.toEpochMilli() - System.currentTimeMillis()
+    if (remaining > 0) {
+        val changed = withTimeoutOrNull(remaining.milliseconds) { awaitZoneOffsetChange(offset) }
+        if (changed != null) return false
+    }
+    return systemZoneOffset() == offset
 }

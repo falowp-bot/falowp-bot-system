@@ -12,6 +12,8 @@ import com.blr19c.falowp.bot.system.utils.ResourceUtils
 import com.blr19c.falowp.bot.system.utils.ScanUtils.configPath
 import com.blr19c.falowp.bot.system.utils.ScanUtils.pluginPath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.NullNode
@@ -20,6 +22,9 @@ import tools.jackson.dataformat.yaml.YAMLFactory
 import tools.jackson.dataformat.yaml.YAMLMapper
 import tools.jackson.module.kotlin.convertValue
 import java.io.InputStream
+import java.time.DateTimeException
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 /**
  * 资源&配置
@@ -31,7 +36,7 @@ object Resources : Log {
      */
     fun configure() {
         log().info("初始化资源文件")
-        applicationConfig
+        currentApplicationConfig()
         log().info("初始化资源文件完成")
     }
 }
@@ -66,14 +71,37 @@ private val applicationConfig by lazy {
 @Volatile
 private var runtimeConfig = Json.objectMapper().createObjectNode()
 
-@Volatile
-private var runtimeApplicationConfig: JacksonYAMLValue? = null
+/**
+ * 配置和解析后的偏移量一起生效，避免任务和插件读取到不同版本的配置
+ */
+private class ConfigSnapshot(val config: JacksonYAMLValue) {
+    val offset: ZoneOffset = try {
+        val value = config.getStringOrNull("bot.system.zoneOffset")?.trim() ?: "+8"
+        if (value.length in 1..2 && value.all(Char::isDigit)) ZoneOffset.ofHours(value.toInt()) else ZoneOffset.of(value)
+    } catch (ex: DateTimeException) {
+        throw IllegalArgumentException("bot.system.zoneOffset 必须是有效的 UTC 偏移量", ex)
+    }
+}
+
+private val configState by lazy { MutableStateFlow(ConfigSnapshot(applicationConfig)) }
+
+private fun currentApplicationConfig(): JacksonYAMLValue = configState.value.config
 
 /**
- * 当前配置(运行时配置优先)
+ * 系统时区的 UTC 偏移量，默认东八区
  */
-private fun currentApplicationConfig(): JacksonYAMLValue {
-    return runtimeApplicationConfig ?: applicationConfig
+fun systemZoneOffset(): ZoneOffset = configState.value.offset
+
+/**
+ * 按 [systemZoneOffset] 获取当前日期
+ */
+fun systemDate(): LocalDate = LocalDate.now(systemZoneOffset())
+
+/**
+ * 仅在偏移量变化时唤醒等待中的任务，其他配置修改不改变执行计划
+ */
+internal suspend fun awaitZoneOffsetChange(offset: ZoneOffset) {
+    configState.first { it.offset != offset }
 }
 
 /**
@@ -124,8 +152,9 @@ fun updateConfig(key: String, value: JsonNode?) {
     } else {
         node.set(segments.last(), Json.readJsonNode(Json.toJsonString(value)))
     }
+    val snapshot = ConfigSnapshot(JacksonYAMLValue(mergeConfig(applicationConfig.toJsonNode(), root)))
     runtimeConfig = root
-    runtimeApplicationConfig = JacksonYAMLValue(mergeConfig(applicationConfig.toJsonNode(), root))
+    configState.value = snapshot
     SystemEvents.publish(ConfigChangedEvent(key))
 }
 

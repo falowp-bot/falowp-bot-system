@@ -27,7 +27,7 @@ data class HelpEvent(
     val showDisable: Boolean = true,
 
     /**
-     * 获取功能的帮助
+     * 查询的功能名或别名。传 null 时获取目录，空白名称不匹配任何详情
      */
     val pluginName: String? = null
 ) : Plugin.Listener.Event

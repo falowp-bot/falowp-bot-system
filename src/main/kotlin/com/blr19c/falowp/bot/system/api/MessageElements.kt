@@ -55,7 +55,11 @@ data class VideoSendMessage(
 /**
  * 文件消息
  */
-data class FileSendMessage(val resource: MediaResource, val name: String) : SendMessage {
+data class FileSendMessage(
+    @Suppress("unused", "RedundantSuppression")
+    val resource: MediaResource,
+    val name: String
+) : SendMessage {
     init {
         require(name.isNotBlank() && name.length <= 255 && name != "." && name != ".." &&
                 name.none { it.isISOControl() || it in "/\\\"" }) {

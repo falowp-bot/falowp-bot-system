@@ -59,6 +59,7 @@ fun List<PluginRegister>.registerAll() {
 /**
  * 按注册的逆序释放，单个对象清理失败时继续释放其余对象
  */
+@Suppress("unused")
 fun List<PluginRegister>.unregisterAll() {
     release(null)?.let { throw it }
 }

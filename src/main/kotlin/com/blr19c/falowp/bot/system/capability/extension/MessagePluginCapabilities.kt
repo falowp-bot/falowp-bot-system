@@ -114,7 +114,7 @@ internal object MessagePluginCapabilities {
 
     /**
      * 根据已知上下文筛选工具,自定义匹配仍在真实调用时由原消息入口检查
-     * 消息入口只在有发送者和会话的上下文中提供,管理端通过消息列表查看注册信息
+     * 消息入口仅在调用上下文包含发送者和会话时可用
      */
     private fun available(plugin: MessagePluginRegister, context: CapabilityContext): Boolean {
         if (PluginManagement.messagePluginInfos()

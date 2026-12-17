@@ -117,6 +117,7 @@ abstract class BotApi(val receiveMessage: ReceiveMessage, val originalClass: KCl
     /**
      * 构建并回复当前会话，引用与转发参数沿用消息链发送流程
      */
+    @Suppress("unused")
     suspend inline fun sendReply(
         reference: Boolean = false,
         forward: Boolean = false,
