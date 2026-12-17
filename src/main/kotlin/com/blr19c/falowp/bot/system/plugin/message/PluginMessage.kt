@@ -5,6 +5,7 @@ package com.blr19c.falowp.bot.system.plugin.message
 import com.blr19c.falowp.bot.system.api.ApiAuth
 import com.blr19c.falowp.bot.system.api.BotApi
 import com.blr19c.falowp.bot.system.plugin.PluginRegister
+import com.blr19c.falowp.bot.system.systemText
 import kotlinx.coroutines.channels.Channel
 
 /**
@@ -99,13 +100,13 @@ fun queueMessage(
     terminateEvent: Boolean = true,
     queueCapacity: Int = Channel.UNLIMITED,
     onSuccess: suspend BotApi.(queueIndex: Int) -> Unit = { queueIndex ->
-        if (queueIndex > 0) this.sendReply(
-            "已成功进入队列,当前位于第${queueIndex}位,请耐心等待",
+        if (queueIndex > 0) sendReplyIfNotBlank(
+            systemText("queueWaiting", "position" to queueIndex),
             reference = true
         )
     },
     onOverFlow: suspend BotApi.() -> Unit = {
-        this.sendReply("当前功能请求人数较多,请稍后再试")
+        sendReplyIfNotBlank(systemText("queueFull"))
     },
     block: suspend BotApi.(args: Array<String>) -> Unit
 ): PluginRegister {

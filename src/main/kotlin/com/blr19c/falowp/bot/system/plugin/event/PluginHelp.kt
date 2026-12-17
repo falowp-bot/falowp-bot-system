@@ -10,6 +10,7 @@ import com.blr19c.falowp.bot.system.plugin.PluginInfo
 import com.blr19c.falowp.bot.system.plugin.help.render
 import com.blr19c.falowp.bot.system.plugin.help.resolvePage
 import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
+import com.blr19c.falowp.bot.system.systemText
 import com.blr19c.falowp.bot.system.web.WebServer
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -38,7 +39,9 @@ class PluginHelp(pluginList: List<PluginInfo>) : suspend (BotApi, HelpEvent) -> 
         withPluginHook(botApi, hook) {
             val page = helpEvent.resolvePage(hook.pluginInfo)
             val message = if (page == null) {
-                SendMessage { text("没有此功能的帮助") }
+                val hint = systemText("helpNotFound", "name" to helpEvent.pluginName)
+                if (hint.isBlank()) return@withPluginHook
+                SendMessage { text(hint) }
             } else {
                 SendMessage { image(page.render()) }
             }

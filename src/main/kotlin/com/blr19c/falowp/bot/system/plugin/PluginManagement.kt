@@ -14,6 +14,7 @@ import com.blr19c.falowp.bot.system.plugin.hook.withPluginHook
 import com.blr19c.falowp.bot.system.plugin.message.MessagePluginInfo
 import com.blr19c.falowp.bot.system.plugin.message.MessagePluginRegister
 import com.blr19c.falowp.bot.system.plugin.message.QueueMessagePluginRegister
+import com.blr19c.falowp.bot.system.plugin.message.deniedMessage
 import com.blr19c.falowp.bot.system.runtime.MessageReceivedEvent
 import com.blr19c.falowp.bot.system.runtime.SystemEvents
 import com.blr19c.falowp.bot.system.systemConfigListProperty
@@ -112,7 +113,7 @@ object PluginManagement : Log {
         }
         check(PluginRuntime.enabled(plugin.originalClass)) { "插件未启用:${plugin.originalClass}" }
         require(pluginId !in disabledMessages) { "消息插件已停用:$pluginId" }
-        if ((plugin.match.auth?.code ?: Int.MIN_VALUE) > receiveMessage.sender.auth.code) {
+        if (!plugin.match.allows(receiveMessage.sender.auth)) {
             throw SecurityException("没有调用消息插件的权限:$pluginId")
         }
         val match = plugin.match.copy(regex = null, atMe = null)
@@ -217,9 +218,18 @@ object PluginManagement : Log {
         val plugins = synchronized(this@PluginManagement) {
             messagePlugins.map { it to queueMessagePlugins[it.pluginId] }
         }
+        var denied: MessagePluginRegister? = null
+        var handled = false
         for ([plugin, queue] in plugins) {
             if (plugin.pluginId in disabledMessages || !PluginRuntime.enabled(plugin.originalClass)) continue
-            if (!plugin.match.checkMath(message)) continue
+            val match = plugin.match
+            // 终止传播的指令被拒绝后，只继续查找其他显式指令，避免被通用监听器接管
+            if (!handled && denied?.terminateEvent == true && match.regex == null) continue
+            if (!match.checkMath(message)) {
+                if (!handled && denied == null && match.deniedCommand(message)) denied = plugin
+                continue
+            }
+            if (match.regex != null || plugin.terminateEvent) handled = true
             val originalBotApi = botApiClass.primaryConstructor!!.call(message, plugin.originalClass) as BotApi
             val botApiJob = this.buildJob(message, plugin, originalBotApi)
             if (!executeQueueMessagePlugin(queue, botApiJob)) {
@@ -228,6 +238,13 @@ object PluginManagement : Log {
             }
             if (plugin.terminateEvent) {
                 break
+            }
+        }
+        // 同一条指令可以有多条规则。仅在没有可用处理器时，按注册顺序提示一次
+        if (!handled && denied != null && denied.pluginId !in disabledMessages) {
+            PluginRuntime.executeIfEnabled(denied.originalClass) {
+                val botApi = PluginBotApi(botApiClass.primaryConstructor!!.call(message, denied.originalClass))
+                deniedMessage(botApi, MessagePluginExecutionHook(message, denied)).process()
             }
         }
         allPluginJob.joinAll()

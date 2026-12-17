@@ -2,10 +2,12 @@ package com.blr19c.falowp.bot.system.plugin.hook
 
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.api.BotApi
+import com.blr19c.falowp.bot.system.listener.hooks.MessagePluginExecutionHook
 import com.blr19c.falowp.bot.system.plugin.Plugin
 import com.blr19c.falowp.bot.system.plugin.PluginInfo
 import com.blr19c.falowp.bot.system.plugin.PluginRuntime
 import com.blr19c.falowp.bot.system.plugin.hook.HookTypeEnum.*
+import com.blr19c.falowp.bot.system.plugin.message.deniedMessage
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -47,6 +49,13 @@ object HookManager : Log {
         botApi: BotApi,
         block: suspend () -> Unit
     ): HookJoinPoint {
+        // 手动构建执行钩子时同样校验权限，拒绝链中不包含原执行目标
+        if (hook is MessagePluginExecutionHook) {
+            val match = hook.register.match
+            if (!match.allows(botApi.receiveMessage.sender.auth) || !match.allows(hook.receiveMessage.sender.auth)) {
+                return deniedMessage(botApi, hook)
+            }
+        }
         val pluginInfo = pluginList.find { botApi.originalClass == it.instance::class } ?: PluginInfo.empty()
         val allHooks = hookPlugins.values
             .filter { filterHookPlugin(pluginInfo, hook, it) }

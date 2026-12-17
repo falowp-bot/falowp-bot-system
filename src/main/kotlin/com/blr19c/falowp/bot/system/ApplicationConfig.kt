@@ -68,13 +68,14 @@ private val applicationConfig by lazy {
     applicationYaml
 }
 
-@Volatile
-private var runtimeConfig = Json.objectMapper().createObjectNode()
-
 /**
  * 配置和解析后的偏移量一起生效，避免任务和插件读取到不同版本的配置
  */
-private class ConfigSnapshot(val config: JacksonYAMLValue) {
+private class ConfigSnapshot(val overrides: ObjectNode = Json.objectMapper().createObjectNode()) {
+    val config = if (overrides.isEmpty) applicationConfig else {
+        JacksonYAMLValue(mergeConfig(applicationConfig.toJsonNode(), overrides))
+    }
+
     val offset: ZoneOffset = try {
         val value = config.getStringOrNull("bot.system.zoneOffset")?.trim() ?: "+8"
         if (value.length in 1..2 && value.all(Char::isDigit)) ZoneOffset.ofHours(value.toInt()) else ZoneOffset.of(value)
@@ -83,9 +84,17 @@ private class ConfigSnapshot(val config: JacksonYAMLValue) {
     }
 }
 
-private val configState by lazy { MutableStateFlow(ConfigSnapshot(applicationConfig)) }
+private val configState by lazy { MutableStateFlow(ConfigSnapshot()) }
 
 private fun currentApplicationConfig(): JacksonYAMLValue = configState.value.config
+
+/**
+ * 按运行时、应用、默认配置的顺序读取首个声明的值，保留显式空值和完整列表
+ */
+internal fun declaredConfigValue(path: String): JsonNode {
+    val value = configState.value.overrides.foldPath(path)
+    return if (value.isMissingNode) applicationConfig.declaredValue(path) else value
+}
 
 /**
  * 系统时区的 UTC 偏移量，默认东八区
@@ -127,7 +136,7 @@ private fun mergeConfig(base: JsonNode, changes: JsonNode): JsonNode {
 fun updateConfig(key: String, value: JsonNode?) {
     val segments = key.split('.')
     require(segments.all { it.isNotBlank() }) { "配置路径不能为空" }
-    val root = Json.readJsonNode(Json.toJsonString(runtimeConfig)) as ObjectNode
+    val root = Json.readJsonNode(Json.toJsonString(configState.value.overrides)) as ObjectNode
     var node = root
     val parents = mutableListOf<Pair<ObjectNode, String>>()
     for (segment in segments.dropLast(1)) {
@@ -152,9 +161,7 @@ fun updateConfig(key: String, value: JsonNode?) {
     } else {
         node.set(segments.last(), Json.readJsonNode(Json.toJsonString(value)))
     }
-    val snapshot = ConfigSnapshot(JacksonYAMLValue(mergeConfig(applicationConfig.toJsonNode(), root)))
-    runtimeConfig = root
-    configState.value = snapshot
+    configState.value = ConfigSnapshot(root)
     SystemEvents.publish(ConfigChangedEvent(key))
 }
 
@@ -175,6 +182,8 @@ open class JacksonYAMLValue(
      * 空配置值
      */
     constructor() : this(NullNode.instance)
+
+    internal open fun declaredValue(path: String): JsonNode = jsonNode.foldPath(path)
 
     /**
      * 读取子配置
@@ -238,6 +247,11 @@ internal class JacksonYAMLMergeValue(
     private val first: JacksonYAMLValue,
     private val second: JacksonYAMLValue,
 ) : JacksonYAMLValue() {
+
+    override fun declaredValue(path: String): JsonNode {
+        val value = first.declaredValue(path)
+        return if (value.isMissingNode) second.declaredValue(path) else value
+    }
 
     /**
      * 合并并读取子配置

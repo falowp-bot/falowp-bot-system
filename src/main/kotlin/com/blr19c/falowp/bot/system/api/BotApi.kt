@@ -76,6 +76,13 @@ abstract class BotApi(val receiveMessage: ReceiveMessage, val originalClass: KCl
     )
 
     /**
+     * 仅在文案非空时发送文字回复
+     */
+    suspend fun sendReplyIfNotBlank(text: String, reference: Boolean = false) {
+        if (text.isNotBlank()) sendReply(text, reference = reference)
+    }
+
+    /**
      * 发送回复消息(仅在回复消息时使用，不区分群聊与私聊)
      * @param sendMessage 需要发送的消息
      * @param reference 是否引用原消息

@@ -161,16 +161,31 @@ data class MessageMatch(
     }
 
     /**
-     * 检查消息是否匹配
+     * 未声明最低权限时允许所有发送者
+     */
+    internal fun allows(role: ApiAuth): Boolean = auth == null || role.code >= auth.code
+
+    /**
+     * 检查消息是否匹配。未授权时不执行自定义条件
      */
     fun checkMath(receiveMessage: ReceiveMessage): Boolean {
-        return (this.auth?.code ?: Int.MIN_VALUE) <= receiveMessage.sender.auth.code
-                && this.regex?.matches(receiveMessage.content.message) != false
-                && this.sendId?.contains(receiveMessage.sender.id) != false
-                && this.sourceType?.equals(receiveMessage.source.type) != false
-                && (messageType == null || receiveMessage.hasType(messageType))
-                && this.adapterId?.equals(receiveMessage.adapter.id) != false
-                && (this.atMe != true || receiveMessage.atMe())
-                && this.customBlock?.invoke(receiveMessage) != false
+        return allows(receiveMessage.sender.auth) && matchesInput(receiveMessage)
+                && customBlock?.invoke(receiveMessage) != false
+    }
+
+    /**
+     * 只有能通过声明式条件确定的指令才提示权限不足，避免对普通消息或未验证的自定义条件作出响应
+     */
+    internal fun deniedCommand(message: ReceiveMessage): Boolean {
+        return regex != null && customBlock == null && !allows(message.sender.auth) && matchesInput(message)
+    }
+
+    private fun matchesInput(message: ReceiveMessage): Boolean {
+        return sendId?.contains(message.sender.id) != false
+                && (sourceType == null || sourceType == message.source.type)
+                && (messageType == null || message.hasType(messageType))
+                && (adapterId == null || adapterId == message.adapter.id)
+                && (atMe != true || message.atMe())
+                && regex?.matches(message.content.message) != false
     }
 }
