@@ -10,7 +10,8 @@ import com.blr19c.falowp.bot.system.scheduling.tasks.GreetingTask
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.reflect.KClass
 
@@ -36,7 +37,7 @@ object Scheduling : Log {
      * 获取所有可用BotApi
      */
     suspend fun allBot(originalClass: KClass<*>): List<BotApi> {
-        return botApiSupportList().map { PluginBotApi(it.bot("", originalClass)) }.toList()
+        return botApiSupportList().map { PluginBotApi(it.bot("", originalClass)) }
     }
 
     /**
@@ -53,11 +54,7 @@ object Scheduling : Log {
      * 取消注册任务
      */
     fun unregisterTask(pluginRegister: TaskPluginRegister) {
-        val task = executorTaskList.singleOrNull { it.plugin.pluginId == pluginRegister.pluginId } ?: return
-        executor.launch {
-            task.cancel()
-            executorTaskList.remove(task)
-        }
+        removeTask(pluginRegister.pluginId)
     }
 
     /**
@@ -74,12 +71,23 @@ object Scheduling : Log {
     }
 
     /**
-     * 取消指定任务并等待取消请求完成
+     * 仅首次移除任务时返回 true，不等待正在执行的任务退出
      */
     suspend fun cancelTask(pluginId: String): Boolean {
-        val task = executorTaskList.firstOrNull { it.plugin.pluginId == pluginId } ?: return false
-        task.cancel()
-        executorTaskList.remove(task)
+        currentCoroutineContext().ensureActive()
+        return removeTask(pluginId)
+    }
+
+    /**
+     * 与注册共用同一把锁，先移除旧任务，再在锁外通知其协程取消
+     */
+    private fun removeTask(pluginId: String): Boolean {
+        val task = synchronized(this) {
+            val current = executorTaskList.firstOrNull { it.plugin.pluginId == pluginId } ?: return false
+            executorTaskList.remove(current)
+            current
+        }
+        task.requestCancellation()
         return true
     }
 

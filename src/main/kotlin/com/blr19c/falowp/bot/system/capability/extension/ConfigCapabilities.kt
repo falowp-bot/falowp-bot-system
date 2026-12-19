@@ -16,10 +16,10 @@ internal object ConfigCapabilities {
      */
     @Capability(
         id = "system.config.get", name = "读取配置",
-        desc = "读取完整配置路径当前生效的值,包含运行时覆盖;管理员可读取包括凭据在内的配置",
+        desc = "按完整路径读取当前生效的配置值，包括运行时覆盖。管理员可读取凭据等敏感配置",
         outputSchema = """
             {
-              "description": "指定路径当前生效的配置值,类型由配置内容决定"
+              "description": "指定路径当前生效的配置值，类型由配置内容决定"
             }
         """,
         auth = ApiAuth.ADMINISTRATOR, readOnly = true
@@ -35,7 +35,7 @@ internal object ConfigCapabilities {
      */
     @Capability(
         id = "system.config.update", name = "修改运行时配置",
-        desc = "修改内存中的配置覆盖,不写入文件;value为null时清除该路径的覆盖;组件是否立即使用新值取决于其读取方式,重启后恢复文件配置",
+        desc = "临时修改内存中的配置，重启后恢复文件配置。将 value 设为 null 可清除该路径的覆盖。新值何时生效取决于组件读取配置的方式",
         inputSchema = """
             {
               "type": "object",
@@ -45,7 +45,7 @@ internal object ConfigCapabilities {
                   "description": "以点分隔的完整配置路径"
                 },
                 "value": {
-                  "description": "运行时覆盖值,null清除该路径覆盖"
+                  "description": "临时配置值，传入 null 清除该路径的覆盖"
                 }
               },
               "required": [
@@ -69,7 +69,7 @@ internal object ConfigCapabilities {
         auth = ApiAuth.ADMINISTRATOR
     )
     @CapabilityParam(name = "key", desc = "以点分隔的完整配置路径")
-    @CapabilityParam(name = "value", desc = "运行时覆盖值,null清除该路径覆盖")
+    @CapabilityParam(name = "value", desc = "临时配置值，传入 null 清除该路径的覆盖")
     fun update(key: String, value: JsonNode?): Map<String, Boolean> {
         updateConfig(key, value)
         return mapOf("updated" to true)

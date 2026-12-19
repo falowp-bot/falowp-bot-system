@@ -1,7 +1,7 @@
 package com.blr19c.falowp.bot.system.utils
 
-import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.UndeclaredThrowableException
+import java.util.*
 
 /**
  * 反射异常处理工具
@@ -9,17 +9,15 @@ import java.lang.reflect.UndeclaredThrowableException
 object ReflectionUtils {
 
     /**
-     * 跳过反射异常
+     * 跳过反射和代理包装，遇到缺少原因或循环引用的异常时停止解包
      */
     fun skipReflectionException(throwable: Throwable): Throwable {
+        val visited = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
         var current = throwable
-        while (true) {
-            current = when (current) {
-                is UndeclaredThrowableException -> current.undeclaredThrowable ?: current
-                is InvocationTargetException -> current.targetException ?: current
-                is ReflectiveOperationException -> current.cause ?: current
-                else -> return current
-            }
+        while (current is ReflectiveOperationException || current is UndeclaredThrowableException) {
+            if (!visited.add(current)) break
+            current = current.cause ?: break
         }
+        return current
     }
 }

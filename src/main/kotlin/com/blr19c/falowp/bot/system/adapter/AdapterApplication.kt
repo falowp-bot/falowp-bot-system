@@ -11,7 +11,6 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.reflect.KClass
-import kotlin.streams.asSequence
 
 /**
  * 对于不同的api适配
@@ -35,8 +34,7 @@ object AdapterApplication : Log {
         log().info("初始化协议适配")
         val botAdapterRegister = BotAdapterRegister(loadAdapter)
         val list = systemConfigListProperty("adapterPackage") { emptyList() }
-        val adapters = list.map(ScanUtils::scanPackage)
-            .flatMap { it.stream().asSequence() }
+        val adapters = list.flatMap(ScanUtils::scanPackage)
             .filter { it.isAnnotationPresent(BotAdapter::class.java) }
             .distinct()
         expectedAdapterCount = adapters.size

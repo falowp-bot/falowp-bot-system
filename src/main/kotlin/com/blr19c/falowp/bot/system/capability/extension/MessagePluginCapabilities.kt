@@ -27,7 +27,7 @@ internal object MessagePluginCapabilities {
           "properties": {
             "args": {
               "type": "array", "items": {"type": "string"}, "default": [],
-              "description": "按处理函数参数顺序传入,通常对应正则捕获组;不会从消息中自动提取"
+              "description": "请按处理函数的参数顺序填写，通常对应正则捕获组，调用时不会从消息中自动提取"
             }
           },
           "additionalProperties": false
@@ -39,8 +39,8 @@ internal object MessagePluginCapabilities {
         {
           "type": "object",
           "properties": {
-            "completed": {"type": "boolean", "description": "消息处理函数已返回,不代表后台任务已经结束"},
-            "replyByPlugin": {"type": "boolean", "description": "由插件自行处理回复,调用方无需重复回答"}
+            "completed": {"type": "boolean", "description": "消息处理函数已返回，不代表后台任务已经结束"},
+            "replyByPlugin": {"type": "boolean", "description": "由插件自行处理回复，调用方无需重复回答"}
           },
           "required": ["completed", "replyByPlugin"]
         }

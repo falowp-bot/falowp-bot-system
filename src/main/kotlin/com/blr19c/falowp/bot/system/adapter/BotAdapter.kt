@@ -29,7 +29,9 @@ class BotAdapterRegister(private val registerList: MutableList<BotAdapterInterfa
      * 完成协议适配器注册
      */
     fun finish(botAdapterInterface: BotAdapterInterface) {
-        if (!registerList.contains(botAdapterInterface)) registerList.add(botAdapterInterface)
+        synchronized(registerList) {
+            if (botAdapterInterface !in registerList) registerList.add(botAdapterInterface)
+        }
         AdapterRuntime.ready(botAdapterInterface)
     }
 }

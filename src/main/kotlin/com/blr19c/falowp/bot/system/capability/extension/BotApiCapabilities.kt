@@ -35,14 +35,14 @@ internal object BotApiCapabilities {
     @Capability(
         requiresTarget = true,
         id = "system.bot.sendGroup", name = "发送群聊消息",
-        desc = "调用BotApi.sendGroup发送消息链,指定target时接收人必须与target一致;返回表示接口已完成,不保证对方已收到",
+        desc = "调用 BotApi.sendGroup 向群聊发送消息链，指定 target 时，接收方必须与 target 一致。接口返回后仍无法确认对方是否收到",
         inputSchema = SEND_SCHEMA,
         auth = ApiAuth.ADMINISTRATOR
     )
-    @CapabilityParam(name = "messages", desc = "消息链数组,每条消息链是按发送顺序排列的消息元素数组")
-    @CapabilityParam(name = "sourceId", desc = "接收群ID,省略时使用当前目标")
-    @CapabilityParam(name = "reference", desc = "是否引用原消息,需要保留原始消息的BotApi上下文")
-    @CapabilityParam(name = "forward", desc = "是否以转发形式发送,由适配器决定支持情况")
+    @CapabilityParam(name = "messages", desc = "消息链数组，每条消息链中的元素按发送顺序排列")
+    @CapabilityParam(name = "sourceId", desc = "接收消息的群 ID，省略时使用当前目标")
+    @CapabilityParam(name = "reference", desc = "是否引用原消息，引用时需要包含原消息的 BotApi 上下文")
+    @CapabilityParam(name = "forward", desc = "是否以转发形式发送，需适配器支持")
     suspend fun CapabilityContext.sendGroup(
         messages: JsonNode, sourceId: String? = null,
         reference: Boolean = false, forward: Boolean = false
@@ -60,14 +60,14 @@ internal object BotApiCapabilities {
     @Capability(
         requiresTarget = true,
         id = "system.bot.sendPrivate", name = "发送私聊消息",
-        desc = "调用BotApi.sendPrivate发送消息链,指定target时接收人必须与target一致;返回表示接口已完成,不保证对方已收到",
+        desc = "调用 BotApi.sendPrivate 向私聊发送消息链，指定 target 时，接收方必须与 target 一致。接口返回后仍无法确认对方是否收到",
         inputSchema = SEND_SCHEMA,
         auth = ApiAuth.ADMINISTRATOR
     )
-    @CapabilityParam(name = "messages", desc = "消息链数组,每条消息链是按发送顺序排列的消息元素数组")
-    @CapabilityParam(name = "sourceId", desc = "接收用户ID,省略时使用当前目标")
-    @CapabilityParam(name = "reference", desc = "是否引用原消息,需要保留原始消息的BotApi上下文")
-    @CapabilityParam(name = "forward", desc = "是否以转发形式发送,由适配器决定支持情况")
+    @CapabilityParam(name = "messages", desc = "消息链数组，每条消息链中的元素按发送顺序排列")
+    @CapabilityParam(name = "sourceId", desc = "接收消息的用户 ID，省略时使用当前目标")
+    @CapabilityParam(name = "reference", desc = "是否引用原消息，引用时需要包含原消息的 BotApi 上下文")
+    @CapabilityParam(name = "forward", desc = "是否以转发形式发送，需适配器支持")
     suspend fun CapabilityContext.sendPrivate(
         messages: JsonNode, sourceId: String? = null,
         reference: Boolean = false, forward: Boolean = false
@@ -85,13 +85,13 @@ internal object BotApiCapabilities {
     @Capability(
         requiresTarget = true,
         id = "system.bot.sendReply", name = "回复当前消息",
-        desc = "回复可信消息上下文所在的群聊或私聊,支持消息链,不允许指定其他接收人;普通成员可用,仍受能力范围和扩展授权限制;非管理员媒体仅支持HTTP、HTTPS地址及图片Base64",
+        desc = "用消息链回复可信上下文中的群聊或私聊，不能更换接收人。普通成员可用，仍受能力范围和扩展授权限制。非管理员发送媒体时仅支持 HTTP、HTTPS 地址和 Base64 编码的图片",
         inputSchema = REPLY_SCHEMA,
         auth = ApiAuth.ORDINARY_MEMBER
     )
-    @CapabilityParam(name = "messages", desc = "消息链数组,每条消息链是按发送顺序排列的消息元素数组")
-    @CapabilityParam(name = "reference", desc = "是否引用原消息,需要保留原始消息的BotApi上下文")
-    @CapabilityParam(name = "forward", desc = "是否以转发形式发送,由适配器决定支持情况")
+    @CapabilityParam(name = "messages", desc = "消息链数组，每条消息链中的元素按发送顺序排列")
+    @CapabilityParam(name = "reference", desc = "是否引用原消息，引用时需要包含原消息的 BotApi 上下文")
+    @CapabilityParam(name = "forward", desc = "是否以转发形式发送，需适配器支持")
     suspend fun CapabilityContext.sendReply(
         messages: JsonNode, reference: Boolean = false, forward: Boolean = false
     ): SendResult {
@@ -109,13 +109,13 @@ internal object BotApiCapabilities {
     @Capability(
         requiresTarget = true,
         id = "system.bot.sendAllGroup", name = "向所有群聊发送消息",
-        desc = "调用BotApi.sendAllGroup向所选机器人的所有群广播;仅允许没有目标范围限制的调用,实际群列表和支持情况由适配器决定",
+        desc = "调用 BotApi.sendAllGroup 向所选机器人所在的所有群广播。调用者必须具备不受目标范围限制的权限，实际群列表和支持情况由适配器决定",
         inputSchema = REPLY_SCHEMA,
         auth = ApiAuth.ADMINISTRATOR
     )
-    @CapabilityParam(name = "messages", desc = "消息链数组,每条消息链是按发送顺序排列的消息元素数组")
-    @CapabilityParam(name = "reference", desc = "是否引用原消息,需要保留原始消息的BotApi上下文")
-    @CapabilityParam(name = "forward", desc = "是否以转发形式发送,由适配器决定支持情况")
+    @CapabilityParam(name = "messages", desc = "消息链数组，每条消息链中的元素按发送顺序排列")
+    @CapabilityParam(name = "reference", desc = "是否引用原消息，引用时需要包含原消息的 BotApi 上下文")
+    @CapabilityParam(name = "forward", desc = "是否以转发形式发送，需适配器支持")
     suspend fun CapabilityContext.sendAllGroup(
         messages: JsonNode, reference: Boolean = false, forward: Boolean = false
     ): SendResult {
@@ -218,7 +218,7 @@ internal object BotApiCapabilities {
      */
     @CapabilityParam(desc = "发送接口的执行结果")
     data class SendResult(
-        @CapabilityParam(desc = "发送接口已返回,不代表接收方已收到或阅读")
+        @CapabilityParam(desc = "发送接口已返回，无法据此确认送达或已读")
         val completed: Boolean = true,
     )
 
@@ -227,9 +227,9 @@ internal object BotApiCapabilities {
      */
     @CapabilityParam(desc = "当前机器人的自身信息")
     data class SelfInfo(
-        @CapabilityParam(desc = "机器人账号ID") val id: String,
+        @CapabilityParam(desc = "机器人账号 ID") val id: String,
         @CapabilityParam(desc = "机器人昵称") val nickname: String,
-        @CapabilityParam(desc = "头像网络地址,未提供时为空") val avatar: String,
+        @CapabilityParam(desc = "头像网络地址，未提供时为空") val avatar: String,
     )
 
     /**
@@ -239,7 +239,7 @@ internal object BotApiCapabilities {
     private const val MESSAGE_PROPERTIES = """
         "messages": {
           "type": "array",
-          "description": "非空消息链数组,每条消息链是按发送顺序排列的非空消息元素数组",
+          "description": "非空消息链数组，每条消息链是按发送顺序排列的非空消息元素数组",
           "items": {
             "type": "array",
             "items": {
@@ -255,16 +255,16 @@ internal object BotApiCapabilities {
                   "description": "文本、用户或表情 ID、媒体 URI，图片也支持 Base64"
                 },
                 "name": {"type": "string", "description": "文件名，仅 FILE 可用"},
-                "emojiType": {"type": "string", "description": "表情类型,仅EMOJI使用", "default": ""},
-                "display": {"type": "string", "description": "表情展示文本,仅EMOJI使用", "default": ""}
+                "emojiType": {"type": "string", "description": "表情类型，仅 EMOJI 使用", "default": ""},
+                "display": {"type": "string", "description": "表情展示文本，仅 EMOJI 使用", "default": ""}
               },
               "required": ["type", "value"],
               "additionalProperties": false
             }
           }
         },
-        "reference": {"type": "boolean", "description": "是否引用原消息,需要原始消息上下文", "default": false},
-        "forward": {"type": "boolean", "description": "是否以转发形式发送,具体支持情况由适配器决定", "default": false}
+        "reference": {"type": "boolean", "description": "是否引用原消息，需要原始消息上下文", "default": false},
+        "forward": {"type": "boolean", "description": "是否以转发形式发送，具体支持情况由适配器决定", "default": false}
     """
 
     /**
@@ -275,7 +275,7 @@ internal object BotApiCapabilities {
           "type": "object",
           "properties": {
     """ + MESSAGE_PROPERTIES + """,
-            "sourceId": {"type": ["string", "null"], "description": "接收群或用户ID,省略或null时使用当前目标"}
+            "sourceId": {"type": ["string", "null"], "description": "接收群或用户 ID，省略或 null 时使用当前目标"}
           },
           "required": ["messages"],
           "additionalProperties": false

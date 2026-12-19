@@ -16,7 +16,7 @@ plugins {
 }
 
 group = "com.blr19c.falowp"
-version = "3.0.0-alpha.6"
+version = "3.0.0-rc.1"
 
 // 合并打包后应用清单属于宿主，框架版本使用独立资源
 tasks.processResources {

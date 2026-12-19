@@ -34,7 +34,7 @@ abstract class BotApi(val receiveMessage: ReceiveMessage, val originalClass: KCl
     suspend fun <T : Plugin.Listener.Event> publishEvent(event: T) {
         var api = this
         if (api !is EventBotApi) api = api.eventBotApi(event, receiveMessage.adapter)
-        log().info("发布事件:{}", event)
+        log().info("发布事件:{}", event.javaClass.name)
         EventManager.publishEvent(api, event)
     }
 
@@ -154,6 +154,7 @@ abstract class BotApi(val receiveMessage: ReceiveMessage, val originalClass: KCl
     /**
      * 构建一次消息链，交由适配器向所有群发送
      */
+    @Suppress("unused")
     suspend inline fun sendAllGroup(
         reference: Boolean = false,
         forward: Boolean = false,

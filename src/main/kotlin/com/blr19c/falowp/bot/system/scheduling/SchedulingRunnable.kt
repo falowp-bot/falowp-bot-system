@@ -42,7 +42,12 @@ class SchedulingRunnable(
     /**
      * 取消任务执行
      */
-    suspend fun cancel() = mutex.withLock {
+    suspend fun cancel() = mutex.withLock { requestCancellation() }
+
+    /**
+     * 注销任务时立即标记取消，调度期间新建的协程会在启动前再次检查标记
+     */
+    internal fun requestCancellation() {
         cancelled.set(true)
         currentFuture?.cancel(CancellationException("任务被手动取消"))
     }

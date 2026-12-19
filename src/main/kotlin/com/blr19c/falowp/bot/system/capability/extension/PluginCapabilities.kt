@@ -15,7 +15,7 @@ internal object PluginCapabilities {
      */
     @Capability(
         id = "system.plugin.list", name = "插件运行状态",
-        desc = "列出框架已登记的全部插件,包含名称、版本、说明、标签、生命周期状态、任务数量和最近错误,不要求插件提供消息入口",
+        desc = "列出所有已注册插件的名称、版本、说明、标签、生命周期状态、任务数量和最近错误，包括没有消息入口的插件",
         outputSchema = """
             {
               "type": "array",
@@ -23,24 +23,24 @@ internal object PluginCapabilities {
                 "type": "object",
                 "properties": {
                   "name": {"type": "string", "description": "插件名称"},
-                  "desc": {"type": "string", "description": "插件说明,可能包含HTML"},
+                  "desc": {"type": "string", "description": "插件说明，可能包含 HTML"},
                   "tag": {"type": "string", "description": "插件分类标签"},
-                  "hidden": {"type": "boolean", "description": "是否在普通帮助中隐藏,管理目录仍列出"},
+                  "hidden": {"type": "boolean", "description": "是否在普通帮助中隐藏，管理目录仍列出"},
                   "id": {
                     "type": "string",
-                    "description": "插件运行ID,用于system.plugin.enable"
+                    "description": "插件运行 ID，用于 system.plugin.enable"
                   },
-                  "version": {"type": "string", "description": "所属模块版本,未声明时省略"},
+                  "version": {"type": "string", "description": "所属模块版本，未声明时省略"},
                   "state": {
                     "type": "string",
-                    "description": "运行状态:ENABLED、DISABLING、DISABLED、ENABLING、FAILED"
+                    "description": "运行状态可选值为 ENABLED、DISABLING、DISABLED、ENABLING、FAILED"
                   },
                   "running": {
                     "type": "integer",
                     "description": "框架跟踪的任务数量"
                   },
                   "error": {
-                    "description": "最近的生命周期错误,无错误时为null"
+                    "description": "最近的生命周期错误，无错误时为 null"
                   }
                 }
               }
@@ -57,7 +57,7 @@ internal object PluginCapabilities {
      */
     @Capability(
         id = "system.plugin.enable", name = "启停插件",
-        desc = "启停插件在框架中管理的消息、能力、Hook、事件、定时任务、HTTP接口及BotApi异步任务;停用时等待取消和生命周期清理完成",
+        desc = "启停由框架管理的插件消息、能力、Hook、事件、定时任务、HTTP 接口和 BotApi 异步任务。停用时会等待任务取消和生命周期清理完成",
         outputSchema = """
             {
               "type": "object",
@@ -71,8 +71,8 @@ internal object PluginCapabilities {
         """,
         auth = ApiAuth.ADMINISTRATOR
     )
-    @CapabilityParam(name = "id", desc = "插件运行ID,来自system.plugin.list")
-    @CapabilityParam(name = "enable", desc = "true启用,false停用")
+    @CapabilityParam(name = "id", desc = "插件运行 ID，来自 system.plugin.list")
+    @CapabilityParam(name = "enable", desc = "传入 true 启用，传入 false 停用")
     suspend fun enable(id: String, enable: Boolean): Map<String, Boolean> {
         if (enable) PluginRuntime.enable(id) else PluginRuntime.disable(id)
         return mapOf("enabled" to enable)

@@ -26,7 +26,7 @@ internal object TaskCapabilities {
      */
     @Capability(
         id = "system.task.list", name = "定时任务列表",
-        desc = "列出已注册的定时任务,包含系统内置任务和动态创建的任务",
+        desc = "列出已注册的定时任务，包含系统内置任务和动态创建的任务",
         outputSchema = """
             {
               "type": "array",
@@ -35,7 +35,7 @@ internal object TaskCapabilities {
                 "properties": {
                   "id": {
                     "type": "string",
-                    "description": "定时任务ID,用于system.task.cancel"
+                    "description": "定时任务 ID，用于 system.task.cancel"
                   },
                   "originalClass": {
                     "type": "string",
@@ -60,21 +60,21 @@ internal object TaskCapabilities {
      */
     @Capability(
         id = "system.task.create", name = "创建能力定时任务",
-        desc = "按六段cron定时调用能力,包含秒,使用系统zoneOffset;保存创建时的身份、权限范围和机器人目标,每次调用重新获取机器人并检查能力权限和启用状态;不复制触发消息的文本、附件和引用,显式message中的文本除外;任务仅在本次运行中有效",
+        desc = "按系统 zoneOffset 和六段 cron 表达式定时调用能力，任务仅在本次运行期间有效。保留创建时的身份、权限范围和机器人目标，每次执行时重新获取机器人并检查权限和启用状态。仅保留显式传入的 message 文本，不复制触发消息的文本、附件和引用",
         inputSchema = """
             {
               "type": "object",
               "properties": {
                 "capabilityId": {
                   "type": "string",
-                  "description": "要定时调用的能力ID"
+                  "description": "要定时调用的能力 ID"
                 },
                 "cron": {
                   "type": "string",
-                  "description": "六段表达式:秒 分 时 日 月 星期,使用系统zoneOffset"
+                  "description": "按系统 zoneOffset 依次填写秒、分、时、日、月、星期"
                 },
                 "input": {
-                  "description": "传给目标能力的输入,须符合目标能力的inputSchema"
+                  "description": "传给目标能力的参数，格式须符合其 inputSchema"
                 }
               },
               "required": [
@@ -91,16 +91,16 @@ internal object TaskCapabilities {
               "properties": {
                 "id": {
                   "type": "string",
-                  "description": "新建定时任务ID,用于查询和取消"
+                  "description": "新建定时任务 ID，用于查询和取消"
                 }
               }
             }
         """,
         auth = ApiAuth.ADMINISTRATOR
     )
-    @CapabilityParam(name = "capabilityId", desc = "要定时调用的能力ID")
-    @CapabilityParam(name = "cron", desc = "六段表达式:秒 分 时 日 月 星期,使用系统zoneOffset")
-    @CapabilityParam(name = "input", desc = "传给目标能力的输入,须符合目标能力的inputSchema")
+    @CapabilityParam(name = "capabilityId", desc = "要定时调用的能力 ID")
+    @CapabilityParam(name = "cron", desc = "按系统 zoneOffset 依次填写秒、分、时、日、月、星期")
+    @CapabilityParam(name = "input", desc = "传给目标能力的参数，格式须符合其 inputSchema")
     fun CapabilityContext.create(capabilityId: String, cron: String, input: JsonNode): Map<String, String> {
         val info = CapabilityManagement.infos(this).find { it.id == capabilityId }
             ?: throw IllegalArgumentException("能力不存在或没有调用权限")
@@ -126,21 +126,21 @@ internal object TaskCapabilities {
      */
     @Capability(
         id = "system.task.cancel", name = "取消定时任务",
-        desc = "取消指定任务的后续调度,并向当前执行发出取消请求;不等待当前执行退出,id来自system.task.list或system.task.create",
+        desc = "停止后续调度并请求取消正在执行的任务，无需等待任务退出。任务 ID 来自 system.task.list 或 system.task.create",
         outputSchema = """
             {
               "type": "object",
               "properties": {
                 "cancelled": {
                   "type": "boolean",
-                  "description": "是否找到任务并发出取消请求,不保证当前执行已退出"
+                  "description": "是否找到任务并发出取消请求，不保证当前执行已退出"
                 }
               }
             }
         """,
         auth = ApiAuth.ADMINISTRATOR
     )
-    @CapabilityParam(name = "id", desc = "定时任务ID,来自system.task.list或system.task.create")
+    @CapabilityParam(name = "id", desc = "定时任务 ID，来自 system.task.list 或 system.task.create")
     suspend fun cancel(id: String): Map<String, Boolean> {
         return mapOf("cancelled" to Scheduling.cancelTask(id))
     }

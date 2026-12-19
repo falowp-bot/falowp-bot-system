@@ -23,8 +23,8 @@ internal object StatusCapabilities {
             {
               "type": "object",
               "properties": {
-                "adaptersReady": {"type": "boolean","description": "初始化完成且所有适配器完成注册,不代表平台账号在线"},
-                "messagePluginCount": {"type": "integer","description": "已注册的消息处理器数量,包含停用项"},
+                "adaptersReady": {"type": "boolean","description": "初始化完成且所有适配器完成注册，不代表平台账号在线"},
+                "messagePluginCount": {"type": "integer","description": "已注册的消息处理器数量，包含停用项"},
                 "capabilityCount": {"type": "integer","description": "当前调用者可调用的能力数量"}
               }
             }

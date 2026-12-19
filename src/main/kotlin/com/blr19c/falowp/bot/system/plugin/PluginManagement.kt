@@ -23,7 +23,6 @@ import kotlinx.coroutines.*
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass
 import kotlin.reflect.full.primaryConstructor
-import kotlin.streams.asSequence
 
 /**
  * 插件管理
@@ -170,20 +169,15 @@ object PluginManagement : Log {
         if (!pluginPackage.all { it.endsWith(".plugins") }) {
             throw IllegalStateException("pluginPackage:${pluginPackage}路径必须使用/plugins路径结尾")
         }
-        val classList = pluginPackage
-            .map(ScanUtils::scanPackage)
-            .flatMap { it.stream().asSequence() }
+        val classList = pluginPackage.flatMap(ScanUtils::scanPackage).distinct()
 
         classList.forEach { initPluginUtils(it) }
 
-        val pluginList = classList
-            .mapNotNull { initPlugin(it) }
-            .toList()
+        val pluginList = classList.mapNotNull(::initPlugin)
         val nameList = pluginList
             .sortedBy { it.plugin.name }
             .filter { it.plugin.enable }
             .map { it.plugin.name }
-            .toList()
         log().info("已加载的插件列表:{}", nameList)
         EventManager.configure(pluginList)
         HookManager.configure(pluginList)
@@ -198,15 +192,18 @@ object PluginManagement : Log {
      */
     fun <T : BotApi> message(receiveMessage: ReceiveMessage, botApiClass: KClass<T>) {
         executor.launch {
-            log().info("接收到消息:$receiveMessage")
+            log().info("接收到消息 适配器={} 类型={} 消息={}", receiveMessage.adapter.id, receiveMessage.messageType, receiveMessage.id)
             val botApi = botApiClass.primaryConstructor!!.call(receiveMessage, botApiClass) as BotApi
             withPluginHook(PluginBotApi(botApi), ReceiveMessageHook(receiveMessage)) {
                 SystemEvents.publish(MessageReceivedEvent(receiveMessage, PluginBotApi(botApi)))
                 executePlugin(receiveMessage, botApiClass)
             }
         }.invokeOnCompletion { exception ->
-            exception ?: return@invokeOnCompletion log().info("消息处理完毕:${receiveMessage.id}")
-            log().error("处理消息失败:{}", receiveMessage, exception)
+            if (exception == null) {
+                log().debug("消息处理完毕 消息={}", receiveMessage.id)
+            } else {
+                log().error("处理消息失败 适配器={} 消息={}", receiveMessage.adapter.id, receiveMessage.id, exception)
+            }
         }
     }
 
