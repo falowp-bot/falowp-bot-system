@@ -2,6 +2,7 @@ package com.blr19c.falowp.bot.system.plugin
 
 import com.blr19c.falowp.bot.system.Log
 import com.blr19c.falowp.bot.system.capability.core.CapabilityAuthorization
+import com.blr19c.falowp.bot.system.pluginVersion
 import com.blr19c.falowp.bot.system.runtime.PluginStateEvent
 import com.blr19c.falowp.bot.system.runtime.SystemEvents
 import kotlinx.coroutines.*
@@ -46,6 +47,7 @@ data class PluginRuntimeInfo(
     val desc: String = "",
     val tag: String = "",
     val hidden: Boolean = false,
+    val version: String? = null,
 )
 
 /**
@@ -265,7 +267,8 @@ object PluginRuntime : Log {
             plugin?.name ?: type.simpleName.orEmpty(),
             plugin?.desc.orEmpty(),
             plugin?.tag.orEmpty(),
-            plugin?.hidden ?: false
+            plugin?.hidden ?: false,
+            pluginVersion(type)
         )
     }
 

@@ -1,5 +1,6 @@
 package com.blr19c.falowp.bot.system.adapter
 
+import com.blr19c.falowp.bot.system.pluginVersion
 import com.blr19c.falowp.bot.system.runtime.AdapterStateEvent
 import com.blr19c.falowp.bot.system.runtime.SystemEvents
 import kotlinx.coroutines.asContextElement
@@ -30,7 +31,13 @@ enum class AdapterState {
 /**
  * 协议适配器运行信息
  */
-data class AdapterRuntimeInfo(val id: String, val state: AdapterState, val manageable: Boolean, val error: String?)
+data class AdapterRuntimeInfo(
+    val id: String,
+    val state: AdapterState,
+    val manageable: Boolean,
+    val error: String?,
+    val version: String? = null,
+)
 
 /**
  * 协议适配器生命周期
@@ -125,7 +132,9 @@ object AdapterRuntime {
     }
 
     private fun snapshot(id: String, entry: Entry): AdapterRuntimeInfo = synchronized(entry) {
-        AdapterRuntimeInfo(id, entry.state, entry.adapter is BotAdapterLifecycle, entry.error)
+        AdapterRuntimeInfo(
+            id, entry.state, entry.adapter is BotAdapterLifecycle, entry.error, pluginVersion(entry.adapter::class)
+        )
     }
 
     private fun change(id: String, entry: Entry, state: AdapterState, error: String? = null) {

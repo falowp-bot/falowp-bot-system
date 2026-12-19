@@ -16,7 +16,7 @@ internal object AdapterCapabilities {
      */
     @Capability(
         id = "system.adapter.list", name = "协议适配器状态",
-        desc = "列出协议适配器运行状态及是否支持停止和重启,RUNNING表示完成注册",
+        desc = "列出协议适配器版本、运行状态及是否支持停止和重启,RUNNING表示完成注册",
         outputSchema = """
             {
               "type": "array",
@@ -27,6 +27,7 @@ internal object AdapterCapabilities {
                     "type": "string",
                     "description": "适配器运行ID,用于停止和重启"
                   },
+                  "version": {"type": "string", "description": "所属模块版本,未声明时省略"},
                   "state": {
                     "type": "string",
                     "description": "运行状态:STARTING、RUNNING、STOPPING、STOPPED、FAILED;RUNNING不代表平台在线"

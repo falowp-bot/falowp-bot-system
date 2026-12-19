@@ -15,7 +15,7 @@ internal object PluginCapabilities {
      */
     @Capability(
         id = "system.plugin.list", name = "插件运行状态",
-        desc = "列出框架已登记的全部插件,包含名称、说明、标签、生命周期状态、任务数量和最近错误,不要求插件提供消息入口",
+        desc = "列出框架已登记的全部插件,包含名称、版本、说明、标签、生命周期状态、任务数量和最近错误,不要求插件提供消息入口",
         outputSchema = """
             {
               "type": "array",
@@ -30,6 +30,7 @@ internal object PluginCapabilities {
                     "type": "string",
                     "description": "插件运行ID,用于system.plugin.enable"
                   },
+                  "version": {"type": "string", "description": "所属模块版本,未声明时省略"},
                   "state": {
                     "type": "string",
                     "description": "运行状态:ENABLED、DISABLING、DISABLED、ENABLING、FAILED"
